@@ -1,23 +1,31 @@
+import { useId } from "react";
 import styles from "./loading.module.css";
 
+const route = "M 30 137 C 90 145 87 58 143 82 S 200 69 242 36";
+
 export default function Flight() {
+  const trail = useId();
   return (
     <main className={styles.stage} role="status">
       <svg
         className={styles.flight}
-        width="324"
-        height="216"
-        viewBox="0 0 270 180"
+        width="336"
+        height="210"
+        viewBox="-4 0 280 175"
         aria-hidden="true"
+        fill="none"
+        strokeLinecap="round"
       >
-        <path
-          d="M 38 142 C 114 148 58 68 135 90 S 158 32 232 38"
-          stroke="var(--accent)"
-          strokeWidth="2.5"
-          strokeDasharray="5 7"
-          strokeLinecap="round"
-          fill="none"
-        />
+        <mask id={trail} maskUnits="userSpaceOnUse" x="0" y="0" width="280" height="175">
+          <path d={route} pathLength="1" stroke="white" strokeWidth="6" className={styles.trail} />
+        </mask>
+        <g strokeWidth="2.5" strokeDasharray="4 7">
+          <path d={route} stroke="#ded7cc" />
+          <path d={route} stroke="var(--accent)" mask={`url(#${trail})`} />
+        </g>
+        <circle cx="30" cy="137" r="5" fill="var(--accent)" stroke="var(--ink)" strokeWidth="2" />
+        <circle cx="242" cy="36" r="10" stroke="var(--accent)" strokeWidth="2" />
+        <circle cx="242" cy="36" r="4" fill="var(--ink)" />
         <image
           href="/icon.svg"
           x="-32"
@@ -25,10 +33,14 @@ export default function Flight() {
           width="64"
           height="64"
           className={styles.plane}
+          style={{ offsetPath: `path("${route}")` }}
         />
       </svg>
-      <span className={styles.label}>Loading…</span>
-      <span className={styles.name}>TripZ</span>
+      <span className={styles.name}>Trip<span>Z</span></span>
+      <span className={styles.label}>
+        Getting ready
+        <span className={styles.dots} aria-hidden="true"><i /><i /><i /></span>
+      </span>
     </main>
   );
 }
