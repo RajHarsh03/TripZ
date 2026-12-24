@@ -1,13 +1,12 @@
 "use client";
 
 import { usePathname, useSearchParams } from "next/navigation";
+import { useEffect, useState } from "react";
 import Flight from "./flight";
 import styles from "./loading.module.css";
 
 export default function Splash() {
   const path = usePathname();
-  const params = useSearchParams();
-  const farewell = path === "/" && params?.get("signedOut") === "1";
   // Keep the same animation across Clerk verification and recovery steps.
   const section = path.split("/")[1];
   if (section === "dashboard")
@@ -16,25 +15,26 @@ export default function Splash() {
         <Flight message="Gathering your plans" />
       </div>
     );
+  return <RouteSplash key={section} section={section} />;
+}
+
+function RouteSplash({ section }: { section?: string }) {
+  const params = useSearchParams();
+  const [skip] = useState(() => section === "" && params?.get("signedOut") === "1");
+  useEffect(() => {
+    if (!skip) return;
+    const url = new URL(location.href);
+    url.searchParams.delete("signedOut");
+    history.replaceState(history.state, "", url);
+  }, [skip]);
+  if (skip) return null;
   const message =
     section === "sign-in" ? "Welcome back" :
     section === "sign-up" ? "Your journey starts here" :
     section === "share" ? "Opening the itinerary" :
-    farewell ? "See you soon" :
-    path === "/" ? "Ready for takeoff" : "Getting ready";
+    section === "" ? "Ready for takeoff" : "Getting ready";
   return (
-    <div
-      key={section}
-      className={styles.splash}
-      aria-hidden="true"
-      onAnimationEnd={(event) => {
-        if (event.target === event.currentTarget && farewell) {
-          const url = new URL(location.href);
-          url.searchParams.delete("signedOut");
-          history.replaceState(history.state, "", url);
-        }
-      }}
-    >
+    <div className={styles.splash} aria-hidden="true">
       <Flight message={message} />
     </div>
   );

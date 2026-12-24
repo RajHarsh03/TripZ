@@ -1,17 +1,14 @@
 "use client";
 import { useAuth } from "@clerk/nextjs";
 import { useState } from "react";
+import Flight from "../app/flight";
 import Page from "./trip-app";
 import Loading from "../app/dashboard/loading";
 export default function Authenticated() {
   const { isLoaded, isSignedIn, userId, getToken, signOut } = useAuth();
   const [leaving, setLeaving] = useState(false);
   if (leaving || (isLoaded && !isSignedIn))
-    return (
-      <main className="grid min-h-screen place-items-center" role="status">
-        See you soon…
-      </main>
-    );
+    return <Flight message="See you soon" />;
   if (!isLoaded) return <Loading />;
   return (
     <Page
@@ -20,7 +17,15 @@ export default function Authenticated() {
       signOut={async () => {
         setLeaving(true);
         try {
-          await signOut({ redirectUrl: "/?signedOut=1" });
+          // Sign out concurrently with the flight instead of replaying it on arrival.
+          const flight = new Promise<void>((resolve) => {
+            if (matchMedia("(prefers-reduced-motion: reduce)").matches) resolve();
+            else setTimeout(resolve, 1900);
+          });
+          await signOut(async () => {
+            await flight;
+            window.location.replace("/?signedOut=1");
+          });
         } catch {
           setLeaving(false);
         }
