@@ -412,6 +412,7 @@
 .footer nav button { padding: 0; font: inherit; color: inherit; background: transparent; }
 .info { margin: auto; width: min(90vw, 460px); padding: 28px; border-radius: 18px; border: 2px solid var(--ink); background: var(--paper); color: var(--ink); box-shadow: 4px 4px var(--ink); }
 .info::backdrop { background: #20211e66; }
+.info > button { display: block; margin-inline-start: auto; }
 .info p { margin: 16px 0; line-height: 1.6; }
 
 .footer.workspaceFooter { margin: auto auto 0; padding: 28px 0 32px; }
