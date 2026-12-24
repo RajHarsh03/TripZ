@@ -37,7 +37,7 @@ router.get("/notifications", async (_, s) => {
       OR (m.status='active' AND a.created >= m.created
       AND ((m.role='Owner' AND a.entity='invite' AND (a.action='accepted' OR (a.action='decline_received' AND a."actorId"=m.id)))
       OR (p.id IS NOT NULL AND m.id IN (p."senderId",p."recipientId") AND actor.id IN (p."senderId",p."recipientId") AND actor.id<>m.id)
-      OR (a.entity IN ('expenses','checklists','items','reservations','polls','details','activities','leave')
+      OR (a.entity IN ('expenses','checklists','items','reservations','polls','details','activities','leave','budget')
       AND actor."userId" <> m."userId"
       AND CASE WHEN a.summary ? 'recipients'
         THEN (a.summary->'recipients') ? m.id::text
@@ -101,6 +101,12 @@ router.get("/notifications", async (_, s) => {
             time: created.getTime(),
             removedTripId: tripId,
             msg: trip + " · " + name + " removed you from the trip",
+          };
+        if (entity === "budget")
+          return {
+            id,
+            time: created.getTime(),
+            msg: trip + " · " + name + " updated the trip budget",
           };
         if (entity === "leave")
           return {
@@ -223,6 +229,7 @@ const descriptions: Record<string, string> = {
   "delete sharing": "Disabled public access",
   "created trip": "Created the trip",
   "patch trips": "Updated trip details",
+  "patch budget": "Updated trip budget",
   "post polls": "Created a poll",
   "patch polls": "Voted in a poll",
   "patch details": "Edited a poll",

@@ -299,9 +299,18 @@ describe.runIf(
       "Test · a updated itinerary activity “Gallery”",
       "Test · a added itinerary activity “Museum”",
     ]);
-    await call(0, "patch", path, 18, { archived: true }).expect(200);
-    await call(0, "patch", path, 19, fields).expect(409);
-    await call(0, "delete", path, 19).expect(200);
+    await call(1, "patch", path, 18, { budget: 6000 }).expect(403);
+    await call(0, "patch", path, 18, { budget: 6000 }).expect(200);
+    await call(0, "patch", path, 19, { budget: 6000 }).expect(200);
+    for (const n of [0, 1, 2, 3]) {
+      const messages = (await alerts(n)).map((alert: { msg: string }) => alert.msg);
+      expect(messages.filter((msg: string) => msg.includes("trip budget"))).toEqual(
+        n === 1 ? ["Test · a updated the trip budget"] : [],
+      );
+    }
+    await call(0, "patch", path, 20, { archived: true }).expect(200);
+    await call(0, "patch", path, 21, fields).expect(409);
+    await call(0, "delete", path, 21).expect(200);
     expect(await alerts(1)).toEqual([]);
     await call(0, "get", path).expect(404);
   }, 30000);

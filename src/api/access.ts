@@ -130,7 +130,13 @@ export function route(
           overlap?: boolean;
         };
         const removal = entity === "members" && method === "delete";
+        const auditEntity =
+          entity === "trips" && method === "patch" &&
+          typeof r.body.budget === "number" && r.body.budget !== Number(trip.budget)
+            ? "budget"
+            : entity;
         const notify =
+          auditEntity === "budget" ||
           (entity === "activities" && actor.role === "Owner") ||
           [
             "leave",
@@ -159,7 +165,7 @@ export function route(
             UPDATE trips SET version=version+1 WHERE id=${tripId}::uuid RETURNING id
           )
           INSERT INTO audit_logs(id,"tripId","actorId",action,entity,target,summary)
-          SELECT gen_random_uuid(), id, ${actor.id}::uuid, ${method}, ${entity}, ${data.id}::uuid,
+          SELECT gen_random_uuid(), id, ${actor.id}::uuid, ${method}, ${auditEntity}, ${data.id}::uuid,
           CASE WHEN ${notify} THEN ${summary}::jsonb || jsonb_build_object('recipients', (
             SELECT jsonb_agg(m.id) FROM trip_members m
             WHERE m."tripId"=bumped.id AND m.status='active' AND m.id <> ${actor.id}::uuid
