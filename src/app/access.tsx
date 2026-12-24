@@ -1,6 +1,7 @@
 import { SignIn, SignUp } from "@clerk/nextjs";
 import Link from "next/link";
 import Image from "next/image";
+import Brand from "@/components/brand";
 import { ArrowLeft } from "lucide-react";
 import { configured } from "@/config/clerk";
 import styles from "./access.module.css";
@@ -30,9 +31,8 @@ export default function Access({ signup = false }: { signup?: boolean }) {
   return (
     <main className={styles.page}>
       <div className={styles.top}>
-        <Link href="/" className="brand">
-          <Image src="/icon.svg" width={37} height={37} alt="" />
-          TripZ
+        <Link href="/">
+          <Brand />
         </Link>
         <Link href="/">
           <ArrowLeft size={16} /> Back to home

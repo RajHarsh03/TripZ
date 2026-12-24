@@ -30,7 +30,7 @@
   background: white;
 }
 .features svg,
-.steps span {
+.steps li > span {
   box-sizing: content-box;
   color: var(--ink);
   background: #ffe3d2;
@@ -50,7 +50,7 @@
 .steps li {
   position: relative;
 }
-.steps span {
+.steps li > span {
   display: grid;
   place-items: center;
   width: 42px;
@@ -108,7 +108,7 @@
   .steps li {
     padding-left: 62px;
   }
-  .steps span {
+  .steps li > span {
     position: absolute;
     left: 0;
     top: 0;

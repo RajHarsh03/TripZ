@@ -1,5 +1,6 @@
 "use client";
 import Footer from "./footer";
+import Brand from "./brand";
 import Loading from "@/app/loading";
 import {
   QueryClient,
@@ -78,14 +79,6 @@ export default function Page(session: Session) {
     <QueryClientProvider client={client}>
       <TripApp {...session} />
     </QueryClientProvider>
-  );
-}
-function Brand() {
-  return (
-    <span className="brand">
-      <img src="/icon.svg" alt="" />
-      TripZ
-    </span>
   );
 }
 function setTripHash(id = "", page = "Overview") {

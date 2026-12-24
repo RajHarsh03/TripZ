@@ -1,4 +1,5 @@
 import Footer from "@/components/footer";
+import Brand, { Wordmark } from "@/components/brand";
 import styles from "./landing.module.css";
 import {
   MapPin,
@@ -57,21 +58,13 @@ const steps = [
   ],
   [
     "Invite your group",
-    "Enter each traveler’s email and choose their role. They can join from their TripZ inbox.",
+    <>Enter each traveler’s email and choose their role. They can join from their <Wordmark /> inbox.</>,
   ],
   [
     "Plan together",
     "Build the itinerary, add bookings and track shared costs as you go.",
   ],
-];
-function Brand() {
-  return (
-    <span className="brand">
-      <img src="/icon.svg" alt="" />
-      TripZ
-    </span>
-  );
-}
+] as const;
 export default async function Landing() {
   if (configured && (await auth()).userId) redirect("/dashboard");
   return (
@@ -100,7 +93,7 @@ export default async function Landing() {
             </h1>
             <p>
               Give everyone a say in the itinerary. Share bookings, split bills
-              and keep track of who owes what with TripZ.
+              and keep track of who owes what with <Wordmark />.
             </p>
             <div className={styles.actions}>
               <Link

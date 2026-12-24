@@ -1,6 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { Wordmark } from "./brand";
 import styles from "@/app/landing.module.css";
 
 export default function Footer({
@@ -49,7 +50,7 @@ export default function Footer({
       >
         <h2 id="privacy-title">Privacy</h2>
         <p>
-          TripZ uses Clerk for sign-in and stores your name and verified email
+          <Wordmark /> uses Clerk for sign-in and stores your name and verified email
           to identify you and match trip invitations.
         </p>
         <p>
@@ -77,7 +78,7 @@ export default function Footer({
           travelers’ privacy and keep booking details within your group.
         </p>
         <p>
-          TripZ records expenses and repayments. It does not transfer money or
+          <Wordmark /> records expenses and repayments. It does not transfer money or
           make reservations. Confirm a repayment only after receiving it.
         </p>
         <button

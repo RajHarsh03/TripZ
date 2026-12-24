@@ -11,11 +11,6 @@
   letter-spacing: -.065em;
   animation: arrive 420ms ease-out both;
 }
-.name span {
-  color: #ef7237;
-  display: inline-block;
-  transform: rotate(-6deg);
-}
 @keyframes arrive {
   from { opacity: 0; transform: translateY(8px); }
 }

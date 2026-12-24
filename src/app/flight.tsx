@@ -1,4 +1,5 @@
 import { useId } from "react";
+import { Wordmark } from "@/components/brand";
 import styles from "./loading.module.css";
 
 const route = "M 30 137 C 90 145 87 58 143 82 S 200 69 242 36";
@@ -36,7 +37,7 @@ export default function Flight() {
           style={{ offsetPath: `path("${route}")` }}
         />
       </svg>
-      <span className={styles.name}>Trip<span>Z</span></span>
+      <span className={styles.name}><Wordmark /></span>
       <span className={styles.label}>
         Getting ready
         <span className={styles.dots} aria-hidden="true"><i /><i /><i /></span>

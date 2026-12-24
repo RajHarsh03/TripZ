@@ -3,7 +3,7 @@ import { Plane, ArrowUpRight } from "lucide-react";
 import SharedItinerary from "../../components/shared-itinerary";
 import Footer from "../../components/footer";
 import Link from "next/link";
-import Image from "next/image";
+import Brand, { Wordmark } from "@/components/brand";
 
 export const metadata = {
   title: "Shared itinerary · TripZ",
@@ -32,29 +32,25 @@ export default function SharePage() {
               <h2>Planning a trip of your own?</h2>
               <p>
                 Build a day-by-day plan, invite friends and split expenses with
-                TripZ.
+                <Wordmark />.
               </p>
               <div className="row wrap">
                 <Link className="btn primary row" href="/dashboard">
                   Let’s Get Started <ArrowUpRight />
                 </Link>
                 <Link className="btn light" href="/#features">
-                  Explore TripZ
+                  Explore <Wordmark />
                 </Link>
               </div>
             </section>
             <Footer shared>
-              <span className="brand">
-                <Image src="/icon.svg" width={37} height={37} alt="" />
-                TripZ
-              </span>
+              <Brand />
             </Footer>
           </div>
         }
       >
-        <Link className="brand" href="/">
-          <Image src="/icon.svg" width={37} height={37} alt="" />
-          TripZ
+        <Link href="/">
+          <Brand />
         </Link>
       </SharedItinerary>
     </div>
