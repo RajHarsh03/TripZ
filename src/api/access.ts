@@ -171,7 +171,7 @@ export function route(
           CASE WHEN ${notify} THEN ${summary}::jsonb || jsonb_build_object('recipients', (
             SELECT jsonb_agg(m.id) FROM trip_members m
             WHERE m."tripId"=bumped.id AND m.status='active' AND m.id <> ${actor.id}::uuid
-              AND (${actor.role === "Owner"} OR m.role='Owner')
+              AND (${actor.role === "Owner" && !taskToggle} OR m.role='Owner')
           )) ELSE ${summary}::jsonb END
           FROM bumped`;
         if (token)

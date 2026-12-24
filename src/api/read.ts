@@ -39,6 +39,7 @@ router.get("/notifications", async (_, s) => {
       OR (p.id IS NOT NULL AND m.id IN (p."senderId",p."recipientId") AND actor.id IN (p."senderId",p."recipientId") AND actor.id<>m.id)
       OR (a.entity IN ('expenses','checklists','items','reservations','polls','details','activities','leave','budget')
       AND actor."userId" <> m."userId"
+      AND (a.entity <> 'items' OR a.action <> 'patch' OR a.summary->>'done' IS NULL OR m.role='Owner')
       AND CASE WHEN a.summary ? 'recipients'
         THEN (a.summary->'recipients') ? m.id::text
         ELSE a.entity IN ('expenses','checklists','items') AND m.created <= a.created AND (actor.role='Owner' OR m.role='Owner')

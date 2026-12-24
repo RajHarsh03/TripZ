@@ -329,6 +329,14 @@ describe.runIf(
       title: "Medicines", who: viewer,
     }).expect(200);
     const taskPath = "/items/" + assigned.body.id;
+    const checklistAlerts = async (n: number) =>
+      (await alerts(n)).filter((alert: { msg: string }) => alert.msg.includes("checklist"))
+        .map((alert: { msg: string }) => alert.msg);
+    const additions = [
+      "Test · a added checklist item “Medicines”",
+      "Test · a added checklist “Packing”",
+    ];
+    for (const n of [1, 2]) expect(await checklistAlerts(n)).toEqual(additions);
     for (const n of [0, 1]) {
       await call(n, "patch", taskPath, 7, { done: true }).expect(403);
     }
@@ -336,5 +344,14 @@ describe.runIf(
     await call(2, "patch", taskPath, 7, { done: true }).expect(200);
     await call(0, "patch", taskPath, 8, { done: false }).expect(403);
     await call(2, "patch", taskPath, 8, { done: false }).expect(200);
+    expect(await checklistAlerts(0)).toEqual([
+      "Test · c reopened checklist item “Medicines”",
+      "Test · c completed checklist item “Medicines”",
+    ]);
+    await call(0, "patch", taskPath, 9, { title: "Medicines", who: "" }).expect(200);
+    const before = await Promise.all([1, 2].map(checklistAlerts));
+    await call(0, "patch", taskPath, 10, { done: true }).expect(200);
+    expect(await Promise.all([1, 2].map(checklistAlerts))).toEqual(before);
+    for (const messages of before) expect(messages.slice(1)).toEqual(additions);
   }, 30000);
 });
