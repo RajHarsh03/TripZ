@@ -86,6 +86,28 @@ function setTripHash(id = "", page = "Overview") {
   location.hash = id ? id + "/" + page : "";
 }
 
+function DashboardNav({ count = 0, onTrips, onInbox }: {
+  count?: number;
+  onTrips?: () => void;
+  onInbox?: () => void;
+}) {
+  return (
+    <nav>
+      <button className="active" onClick={onTrips}>
+        <BriefcaseBusiness />
+        My trips
+      </button>
+      <button onClick={onInbox}>
+        <Mail />
+        <span>
+          Invitations
+          {count > 0 && <sup className="count">{count}</sup>}
+        </span>
+      </button>
+    </nav>
+  );
+}
+
 function TripApp(session: Session) {
   const [route, routeTo] = useState(() =>
       typeof window === "undefined" ? "" : location.hash.slice(1),
@@ -329,8 +351,15 @@ function TripApp(session: Session) {
     if (tripId) return <Loading />;
     return (
       <div className="workspacePage">
-        <header>
-          <div className="shell"><Brand /></div>
+        <header className="pendingNav" inert aria-hidden="true">
+          <div className="shell">
+            <button type="button" tabIndex={-1}><Brand /></button>
+            <DashboardNav />
+            <div className="row">
+              <button type="button" tabIndex={-1} className="notificationBell" />
+              <button type="button" tabIndex={-1} className="trigger"><span className="avatar" /></button>
+            </div>
+          </div>
         </header>
         <main className="shell" aria-busy="true">
           <div className="between mainTitle"><h1>My trips</h1></div>
@@ -571,19 +600,7 @@ function TripApp(session: Session) {
               <Brand />
             </button>
             {!tripId && (
-              <nav>
-                <button className="active" onClick={() => go()}>
-                  <BriefcaseBusiness />
-                  My trips
-                </button>
-                <button onClick={() => open("inbox")}>
-                  <Mail />
-                  <span>
-                    Invitations
-                    {count > 0 && <sup className="count">{count}</sup>}
-                  </span>
-                </button>
-              </nav>
+              <DashboardNav count={count} onTrips={() => go()} onInbox={() => open("inbox")} />
             )}
             <div className="row">
               <button

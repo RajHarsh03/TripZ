@@ -59,9 +59,20 @@ try {
   await p.goto(harness.url("Arjun"));
   await expect(p.getByRole("heading", { name: "My trips" })).toBeVisible();
   await expect(p.locator(".tripPlaceholder")).toBeVisible();
+  await expect(p.locator(".pendingNav nav button")).toHaveCount(2);
+  await expect(p.locator(".pendingNav .avatar")).toBeVisible();
+  const headerHeight = await p.locator(".pendingNav").evaluate(el => el.offsetHeight);
+  await p.setViewportSize({ width: 1360, height: 844 });
+  const desktopHeight = await p.locator(".pendingNav").evaluate(el => el.offsetHeight);
+  await p.setViewportSize({ width: 390, height: 844 });
   await expect(p.locator("body")).not.toContainText("No trips yet");
   pendingTrips.resolve();
   await see("No trips yet");
+  await expect(p.locator(".pendingNav")).toHaveCount(0);
+  expect(await p.locator(".workspacePage > header").evaluate(el => el.offsetHeight)).toBe(headerHeight);
+  await p.setViewportSize({ width: 1360, height: 844 });
+  expect(await p.locator(".workspacePage > header").evaluate(el => el.offsetHeight)).toBe(desktopHeight);
+  await p.setViewportSize({ width: 390, height: 844 });
   await p.unroute(tripsUrl);
   await p.route(tripsUrl, (route) =>
     route.fulfill({

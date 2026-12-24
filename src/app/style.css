@@ -240,6 +240,26 @@ nav .count {
   height: 30px;
   border: 2px solid white;
 }
+.pendingNav nav button,
+.pendingNav .avatar,
+.pendingNav .notificationBell::before {
+  background: #e6e3dc;
+  color: transparent;
+}
+.pendingNav .notificationBell::before {
+  content: "";
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .pendingNav nav, .pendingNav .row, .tripPlaceholder {
+    animation: dashboardPulse 1s ease-in-out infinite alternate;
+  }
+  @keyframes dashboardPulse {
+    to { opacity: .55; }
+  }
+}
 .tripPlaceholder {
   height: clamp(220px, 28vw, 310px);
   border-radius: 20px;
