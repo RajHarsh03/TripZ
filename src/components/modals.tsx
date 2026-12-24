@@ -717,17 +717,13 @@ function PollForm() {
   const [options, setOptions] = useState(
     () => poll?.options.map((o) => o.label) ?? ["Yes", "No"],
   );
-  const needsReset =
-    poll &&
-    poll.total > 0 &&
-    (options.length !== poll.options.length ||
-      options.some((v, i) => v.trim() !== poll.options[i]?.label));
+  const locked = !!poll?.total;
   return (
     <Dialog
       title={poll ? "Edit poll" : "New poll"}
       label={poll ? "Save changes" : "Create poll"}
       close={close}
-      submit={({ question, resetVotes }) => {
+      submit={({ question }) => {
         ensure(!modal.id || poll, "Poll not found.");
         const result = pollFields.safeParse({ question, options });
         if (!result.success)
@@ -736,7 +732,7 @@ function PollForm() {
           return change(
             "Poll updated",
             "polls/" + poll.id + "/details",
-            { ...result.data, resetVotes: resetVotes === "on" },
+            result.data,
             "PATCH",
           );
         return change("Poll created", "polls", result.data);
@@ -754,13 +750,14 @@ function PollForm() {
           <Field
             label={"Option " + (i + 1)}
             name={"option" + i}
+            readOnly={locked}
             maxLength={80}
             value={value}
             onChange={(e) =>
               setOptions(options.map((v, j) => (j === i ? e.target.value : v)))
             }
           />
-          {options.length > 2 && (
+          {!locked && options.length > 2 && (
             <Button
               variant="icon"
               aria-label={"Remove option " + (i + 1)}
@@ -771,20 +768,13 @@ function PollForm() {
           )}
         </div>
       ))}
-      {options.length < 10 && (
+      {!locked && options.length < 10 && (
         <Button variant="ghost" onClick={() => setOptions([...options, ""])}>
           <Plus />
           Add option
         </Button>
       )}
-      {needsReset ? (
-        <label className="row warning">
-          <input type="checkbox" required name="resetVotes" />
-          Reset all existing votes to save the new options.
-        </label>
-      ) : (
-        <p>Everyone on the trip can vote once and change their answer.</p>
-      )}
+      <p>{locked ? "Options are locked because voting has started." : "Each member can vote once. Votes are final."}</p>
     </Dialog>
   );
 }

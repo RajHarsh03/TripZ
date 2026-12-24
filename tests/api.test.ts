@@ -134,6 +134,11 @@ describe.runIf(
     );
     expect(votes.map((v) => v.status).sort()).toEqual([200, 409]);
     expect(await db.pollVote.count({ where: { pollId: saved.id } })).toBe(1);
+    for (const choice of [0, 1])
+      await call(0, "patch", polls + "/" + saved.id, 5, { choice }).expect(400);
+    await call(0, "patch", polls + "/" + saved.id + "/details", 5, {
+      ...poll, options: ["Monday", "Tuesday"],
+    }).expect(409);
     for (const who of [1, 2]) {
       await call(who, "post", path + "/sharing", 5).expect(403);
       await call(who, "delete", path + "/sharing", 5).expect(403);
@@ -343,16 +348,20 @@ describe.runIf(
     await call(2, "patch", taskPath, 7, { title: "Edit", who: viewer }).expect(403);
     await call(2, "patch", taskPath, 7, { done: true }).expect(200);
     await call(0, "patch", taskPath, 8, { done: false }).expect(403);
-    await call(2, "patch", taskPath, 8, { done: false }).expect(200);
+    await call(2, "patch", taskPath, 8, { done: false }).expect(409);
+    await call(2, "patch", taskPath, 8, { done: true }).expect(409);
     expect(await checklistAlerts(0)).toEqual([
-      "Test · c reopened checklist item “Medicines”",
       "Test · c completed checklist item “Medicines”",
     ]);
+    for (const n of [1, 2]) expect(await checklistAlerts(n)).toEqual(additions);
+    const another = await call(0, "post", tasks + "/checklists/" + packing.body.id + "/items", 8, {
+      title: "Tickets", who: "",
+    }).expect(200);
     await call(0, "patch", taskPath, 9, { title: "Medicines", who: "" }).expect(200);
+    await call(0, "patch", taskPath, 10, { done: false }).expect(409);
     const before = await Promise.all([1, 2].map(checklistAlerts));
-    await call(0, "patch", taskPath, 10, { done: true }).expect(200);
+    await call(0, "patch", "/items/" + another.body.id, 10, { done: true }).expect(200);
     expect(await Promise.all([1, 2].map(checklistAlerts))).toEqual(before);
-    for (const messages of before) expect(messages.slice(1)).toEqual(additions);
     const ownerId = (await call(0, "get", tasks)).body.myMemberId;
     const bill = { ...expense, payer: ownerId, weights: { [viewer]: 101 } };
     await call(2, "post", tasks + "/expenses", 11, bill).expect(403);

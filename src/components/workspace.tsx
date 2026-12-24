@@ -545,10 +545,8 @@ function Polls() {
                 aria-label={name}
                 aria-describedby={poll.id + "-result-" + choice}
                 aria-pressed={poll.mine === choice}
-                disabled={saving || t.archived}
-                onClick={() => {
-                  if (poll.mine !== choice) void vote(poll.id, choice);
-                }}
+                disabled={saving || t.archived || poll.mine !== null}
+                onClick={() => void vote(poll.id, choice)}
               >
                 <span className="pollMark" aria-hidden="true">
                   {poll.mine === choice && <Check size={13} strokeWidth={3} />}
@@ -639,13 +637,13 @@ function Lists() {
                       <label className="row">
                         <input
                           type="checkbox"
-                          disabled={!canCheck}
+                          disabled={!canCheck || x.done}
                           checked={x.done}
                           onChange={() =>
                             void change(
                               "Task updated",
                               "/items/" + x.id,
-                              { done: !x.done },
+                              { done: true },
                               "PATCH",
                             )
                           }

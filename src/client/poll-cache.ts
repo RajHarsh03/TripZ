@@ -4,15 +4,15 @@ export function withVote(trip: Trip, id: string, choice: number): Trip {
   return {
     ...trip,
     polls: trip.polls.map((p) =>
-      p.id !== id || p.mine === choice
+      p.id !== id || p.mine !== null
         ? p
         : {
             ...p,
             mine: choice,
-            total: p.total + Number(p.mine === null),
+            total: p.total + 1,
             options: p.options.map((o, i) => ({
               ...o,
-              count: o.count + Number(i === choice) - Number(i === p.mine),
+              count: o.count + Number(i === choice),
             })),
           },
     ),

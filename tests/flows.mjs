@@ -253,6 +253,7 @@ try {
   await submit("Add task");
   await p.getByRole("checkbox").click();
   await p.locator("s").waitFor();
+  await expect(p.getByRole("checkbox")).toBeDisabled();
   await checkEdit("task");
   await see("100%");
   await click("Checklist options for Carry-on");
@@ -372,10 +373,12 @@ try {
   await see("1 vote · You voted Yes");
   releaseVote();
   await see("0 votes");
+  const savedVote = p.waitForResponse(r => r.url().includes("/polls/") && r.request().method() === "PATCH" && r.ok());
   await click("Yes");
+  await savedVote;
   await expect(
     p.getByRole("button", { name: "Yes", exact: true }),
-  ).toBeEnabled();
+  ).toBeDisabled();
   await expect(p.locator(".toast")).toHaveCount(0);
   await see("1 vote · You voted Yes");
   await click("Edit poll");
@@ -403,13 +406,13 @@ try {
     ).toBe(true);
   }
   await p.setViewportSize({ width: 390, height: 844 });
-  await click("No");
-  await see("1 vote · You voted No");
+  await expect(p.getByRole("button", { name: "No", exact: true })).toBeDisabled();
+  await see("1 vote · You voted Yes");
   await account("Arjun");
   await click("Yes");
   await see("2 votes · You voted Yes");
   await account("Riya");
-  await see("2 votes · You voted No");
+  await see("2 votes · You voted Yes");
   await click("Create poll");
   await field("Question", "Which day?");
   await field("Option 1", "Friday");
@@ -442,10 +445,10 @@ try {
   await expect(p.getByRole("button", { name: "Create poll" })).toHaveCount(0);
   await click("Sunday");
   await see("1 vote · You voted Sunday");
-  await click("Friday");
-  await see("1 vote · You voted Friday");
+  await expect(p.getByRole("button", { name: "Friday", exact: true })).toBeDisabled();
   await p.reload();
-  await see("1 vote · You voted Friday");
+  await see("1 vote · You voted Sunday");
+  await expect(p.getByRole("button", { name: "Friday", exact: true })).toBeDisabled();
   await tab("Expenses");
   await expect(p.getByText("Add expense")).toHaveCount(0);
   await account("Arjun");

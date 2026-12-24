@@ -72,7 +72,7 @@ router.patch("/trips/:trip/polls/:key", async (r, s) => {
     INSERT INTO poll_votes("pollId","memberId",choice)
     SELECT p.id,a.actor,${choice}::int FROM allowed a JOIN polls p ON p."tripId"=a.id
     WHERE p.id=${key}::uuid AND ${choice}<cardinality(p.options)
-    ON CONFLICT ("pollId","memberId") DO UPDATE SET choice=EXCLUDED.choice
+    ON CONFLICT ("pollId","memberId") DO NOTHING
     RETURNING "pollId" AS id,(SELECT question FROM polls WHERE id=poll_votes."pollId") AS question`;
   s.json(
     await writePoll(

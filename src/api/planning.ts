@@ -8,9 +8,7 @@ route(
   "patch",
   "/trips/:trip/polls/:key/details",
   async ({ tx, trip, actor, key, body }) => {
-    const { resetVotes, ...fields } = z
-      .strictObject({ ...pollFields.shape, resetVotes: z.boolean() })
-      .parse(body);
+    const fields = pollFields.parse(body);
     const where = { id: key, tripId: trip.id };
     const poll = await tx.poll.findUniqueOrThrow({
       where,
@@ -29,8 +27,7 @@ route(
       poll._count.votes &&
       JSON.stringify(fields.options) !== JSON.stringify(poll.options)
     ) {
-      requireThat(resetVotes, 409, "Confirm vote reset");
-      await tx.pollVote.deleteMany({ where: { pollId: key } });
+      throw new HttpError(409, "Poll options are locked after voting starts");
     }
     return tx.poll.update({
       where,
@@ -210,15 +207,16 @@ route(
 route("patch", "/items/:key", async ({ tx, trip, actor, key, body }) => {
   const d = z.union([task, z.strictObject({ done: z.boolean() })]).parse(body);
   if ("done" in d) {
-    const { assigneeId } = await tx.item.findUniqueOrThrow({
+    const { assigneeId, done } = await tx.item.findUniqueOrThrow({
       where: { id: key, list: { tripId: trip.id } },
-      select: { assigneeId: true },
+      select: { assigneeId: true, done: true },
     });
     requireThat(
       assigneeId ? assigneeId === actor.id : actor.role !== "Viewer",
       403,
       "You cannot check this item",
     );
+    requireThat(d.done && !done, 409, "Completed items cannot be changed");
   }
   if ("who" in d && d.who) await member(tx, trip.id, d.who);
   const data = "done" in d ? d : { title: d.title, assigneeId: d.who || null };
