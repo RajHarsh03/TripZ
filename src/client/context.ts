@@ -1,0 +1,28 @@
+import { createContext, useContext } from "react";
+import type { Trip, Person } from "../shared/model";
+export type Modal = { kind: string; id?: string; extra?: string };
+export type State = {
+  data: { trips: Trip[] };
+  now: number;
+  user: Person;
+  t: Trip;
+  owner: boolean;
+  edit: boolean;
+  page: string;
+  modal: Modal;
+  open: (kind: string, id?: string, extra?: string) => void;
+  close: () => void;
+  toast: (message: string, failure?: boolean) => void;
+  go: (id?: string, page?: string) => void;
+  change: (
+    message: string,
+    path: string,
+    body?: unknown,
+    method?: string,
+    file?: File,
+  ) => Promise<void>;
+  fileUrl: (path: string) => Promise<string>;
+  historyPage: (before: string) => Promise<Pick<Trip, "log" | "nextHistory">>;
+};
+export const Context = createContext<State>(null!);
+export const useApp = () => useContext(Context);
