@@ -1,0 +1,74 @@
+.stage {
+  min-height: 100svh;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  background: var(--paper);
+}
+.name {
+  font: 700 48px var(--display);
+  letter-spacing: -1.4px;
+}
+
+.dashboard {
+  display: none;
+}
+body:has([data-tripz-pending]) .dashboard {
+  display: block;
+}
+.dashboard,
+.splash {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  background: var(--paper);
+}
+.splash {
+  animation: dismiss 180ms ease-out 2s forwards;
+}
+@keyframes dismiss {
+  to {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+.label {
+  margin-top: 12px;
+  color: var(--muted);
+  font-size: 16px;
+  font-weight: 600;
+}
+.flight {
+  width: min(324px, 88vw);
+  height: auto;
+  overflow: visible;
+}
+.plane {
+  offset-path: path("M 38 142 C 114 148 58 68 135 90 S 158 32 232 38");
+  offset-anchor: 0px 0px;
+  offset-rotate: auto 45deg;
+  animation: fly 2.2s ease-in-out both;
+}
+@keyframes fly {
+  0% {
+    offset-distance: 0%;
+    opacity: 0;
+  }
+  10%,
+  90% {
+    opacity: 1;
+  }
+  100% {
+    offset-distance: 100%;
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .splash {
+    display: none;
+  }
+  .plane {
+    animation: none;
+    offset-distance: 50%;
+  }
+}
