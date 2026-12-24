@@ -1536,6 +1536,14 @@ time small {
   transform: translateY(-1px) rotate(45deg);
 }
 .taskRow label:has(input:enabled) { cursor: pointer; }
+.taskAssignment { max-width: 58%; }
+.taskAssignment > span:not(.avatar, .itemActions) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  text-align: right;
+  font-size: 13px;
+  color: var(--muted);
+}
 .taskRow s, .taskBody .ghost { color: #60645f; }
 .deleteList { color: #ba251d; }
 label.picker {

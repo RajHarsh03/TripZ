@@ -88,10 +88,12 @@ export function route(
           },
         });
         const actor = trip.memberships[0];
+        const taskToggle = method === "patch" && path === "/items/:key" &&
+          typeof r.body?.done === "boolean" && Object.keys(r.body).length === 1;
         requireThat(
           actor &&
             (!owner || actor.role === "Owner") &&
-            (!write || actor.role !== "Viewer" || entity === "leave"),
+            (!write || actor.role !== "Viewer" || entity === "leave" || taskToggle),
           403,
           "Access denied",
         );

@@ -207,8 +207,19 @@ route(
     });
   },
 );
-route("patch", "/items/:key", async ({ tx, trip, key, body }) => {
+route("patch", "/items/:key", async ({ tx, trip, actor, key, body }) => {
   const d = z.union([task, z.strictObject({ done: z.boolean() })]).parse(body);
+  if ("done" in d) {
+    const { assigneeId } = await tx.item.findUniqueOrThrow({
+      where: { id: key, list: { tripId: trip.id } },
+      select: { assigneeId: true },
+    });
+    requireThat(
+      assigneeId ? assigneeId === actor.id : actor.role !== "Viewer",
+      403,
+      "You cannot check this item",
+    );
+  }
   if ("who" in d && d.who) await member(tx, trip.id, d.who);
   const data = "done" in d ? d : { title: d.title, assigneeId: d.who || null };
   return tx.item.update({

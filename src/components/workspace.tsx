@@ -582,7 +582,7 @@ function Polls() {
   );
 }
 function Lists() {
-  const { t, open, edit, change } = useApp();
+  const { t, open, edit, owner, user, change } = useApp();
   return (
     <>
       <Heading title="Checklists">
@@ -641,12 +641,13 @@ function Lists() {
                 {!edit && !l.items.length && <p>No items yet.</p>}
                 {l.items.map((x) => {
                   const p = t.members.find((m) => m.id === x.who);
+                  const canCheck = !t.archived && (x.who ? x.who === user.id : edit);
                   return (
                     <div className="between taskRow deleteRow" key={x.id}>
                       <label className="row">
                         <input
                           type="checkbox"
-                          disabled={!edit}
+                          disabled={!canCheck}
                           checked={x.done}
                           onChange={() =>
                             void change(
@@ -659,8 +660,8 @@ function Lists() {
                         />
                         {x.done ? <s>{x.title}</s> : x.title}
                       </label>
-                      <div className="row">
-                        {p && <Avatar p={p} />}
+                      <div className="row taskAssignment">
+                        {p && (owner ? <Avatar p={p} /> : <span>{p.name}</span>)}
                         {edit && (
                           <span className="itemActions">
                             <Button

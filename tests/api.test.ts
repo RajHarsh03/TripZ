@@ -242,6 +242,7 @@ describe.runIf(
         who: "",
       }).expect(200)
     ).body;
+    await call(2, "patch", "/items/" + item.id, 10, { done: true }).expect(403);
     await call(1, "patch", "/items/" + item.id, 10, { done: true }).expect(200);
     expect(
       (await alerts(0)).slice(0, 3).map((n: { msg: string }) => n.msg),
@@ -313,5 +314,27 @@ describe.runIf(
     await call(0, "delete", path, 21).expect(200);
     expect(await alerts(1)).toEqual([]);
     await call(0, "get", path).expect(404);
+
+    const tasks = "/trips/" + (await call(0, "post", "/trips", 0, fields)).body.id;
+    for (const n of [1, 2]) {
+      const invitation = await call(0, "post", tasks + "/invites", 2 * n - 1, {
+        email: users[n].email,
+        role: n === 1 ? "Editor" : "Viewer",
+      }).expect(200);
+      await call(n, "post", "/invites/accept", 0, { id: invitation.body.id }).expect(200);
+    }
+    const viewer = (await call(2, "get", tasks)).body.myMemberId;
+    const packing = await call(0, "post", tasks + "/checklists", 5, { title: "Packing" }).expect(200);
+    const assigned = await call(0, "post", tasks + "/checklists/" + packing.body.id + "/items", 6, {
+      title: "Medicines", who: viewer,
+    }).expect(200);
+    const taskPath = "/items/" + assigned.body.id;
+    for (const n of [0, 1]) {
+      await call(n, "patch", taskPath, 7, { done: true }).expect(403);
+    }
+    await call(2, "patch", taskPath, 7, { title: "Edit", who: viewer }).expect(403);
+    await call(2, "patch", taskPath, 7, { done: true }).expect(200);
+    await call(0, "patch", taskPath, 8, { done: false }).expect(403);
+    await call(2, "patch", taskPath, 8, { done: false }).expect(200);
   }, 30000);
 });
