@@ -39,6 +39,8 @@ router.get("/notifications", async (_, s) => {
       OR (p.id IS NOT NULL AND m.id IN (p."senderId",p."recipientId") AND actor.id IN (p."senderId",p."recipientId") AND actor.id<>m.id)
       OR (a.entity IN ('expenses','checklists','items','reservations','polls','details','activities','leave','budget')
       AND actor."userId" <> m."userId"
+      AND (a.entity <> 'expenses' OR m.role='Owner' OR e."payerId"=m.id
+        OR EXISTS (SELECT FROM expense_splits x WHERE x."expenseId"=e.id AND x."memberId"=m.id))
       AND (a.entity <> 'items' OR a.action <> 'patch' OR a.summary->>'done' IS NULL OR m.role='Owner')
       AND CASE WHEN a.summary ? 'recipients'
         THEN (a.summary->'recipients') ? m.id::text
@@ -170,15 +172,16 @@ const relations = {
   expenses: { orderBy: { created: "desc" }, include: { splits: true } },
 } satisfies Prisma.TripInclude;
 
-export async function ledger(tx: Tx, tripId: string) {
+export async function ledger(tx: Tx, tripId: string, userId?: string) {
   return project(
     await tx.trip.findUniqueOrThrow({
       where: { id: tripId },
       include: relations,
     }),
+    userId,
   );
 }
-function project(rows: Prisma.TripGetPayload<{ include: typeof relations }>) {
+function project(rows: Prisma.TripGetPayload<{ include: typeof relations }>, userId?: string) {
   const members = rows.memberships.map((m) => ({
     id: m.id,
     name: m.user.name,
@@ -213,7 +216,30 @@ function project(rows: Prisma.TripGetPayload<{ include: typeof relations }>) {
     ),
   }));
   const data = { members, payments, expenses };
-  return { ...data, summary: totals(data) };
+  const summary = totals(data);
+  // Transactions and owners need the complete ledger. Match repayments before
+  // filtering so both parties see the same suggested transfers.
+  if (userId === undefined) return { ...data, summary };
+  const member = rows.memberships.find((m) => m.userId === userId);
+  requireThat(member, 403, "Access denied");
+  if (member.role === "Owner") return { ...data, summary };
+  const me = member.id;
+  const involved = (p: { from: string; to: string }) => p.from === me || p.to === me;
+  const visible = {
+    members,
+    expenses: expenses.filter((e) => e.payer === me || Object.hasOwn(e.shares, me)),
+    payments: payments.filter(involved),
+  };
+  return {
+    ...visible,
+    summary: {
+      ...totals(visible),
+      net: { [me]: summary.net[me] },
+      owed: { [me]: summary.owed[me] },
+      paid: { [me]: summary.paid[me] },
+      suggestions: summary.suggestions.filter(involved),
+    },
+  };
 }
 const historyQuery = {
   orderBy: [{ created: "desc" }, { id: "desc" }],
@@ -344,7 +370,7 @@ export async function detail(tx: Tx, tripId: string, userId: string) {
       .toZonedDateTimeISO(t.zone)
       .toPlainDateTime()
       .toString({ smallestUnit: "minute" });
-  const data = project(t),
+  const data = project(t, userId),
     owner = data.members.some((m) => m.id === myMemberId && m.role === "Owner");
   return {
     id: t.id,
@@ -405,7 +431,8 @@ export async function detail(tx: Tx, tripId: string, userId: string) {
         done: i.done,
       })),
     })),
-    files: t.attachments.map((f) => ({
+    files: t.attachments.filter((f) => owner || !f.expenseId ||
+      data.expenses.some((e) => e.id === f.expenseId)).map((f) => ({
       id: f.id,
       pending: f.status === "pending",
       parent: (f.expenseId || f.reservationId)!,
@@ -472,14 +499,14 @@ for (const name of [
 route(
   "get",
   "/trips/:trip/balances",
-  async ({ tx, trip }) => (await ledger(tx, trip.id)).summary,
+  async ({ tx, trip, actor }) => (await ledger(tx, trip.id, actor.userId)).summary,
 );
-route("get", "/trips/:trip/budget", async ({ tx, trip }) => {
-  const { summary, members } = await ledger(tx, trip.id);
+route("get", "/trips/:trip/budget", async ({ tx, trip, actor }) => {
+  const { summary, members } = await ledger(tx, trip.id, actor.userId);
   return {
     ...summary,
     budget: Number(trip.budget),
     remaining: Number(trip.budget) - summary.spent,
-    perPerson: summary.spent / members.length,
+    perPerson: actor.role === "Owner" ? summary.spent / members.length : summary.owed[actor.id],
   };
 });

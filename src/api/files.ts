@@ -170,14 +170,21 @@ router.post("/attachments/:key/finalize", async (r, s) => {
   s.json(await finalize(id.parse(r.params.key), s.locals.user.id));
 });
 router.get("/attachments/:key/download", async (r, s) => {
+  const member = { userId: s.locals.user.id, status: "active" } as const;
   const f = await db.attachment.findFirstOrThrow({
     where: {
       id: id.parse(r.params.key),
       status: "ready",
       trip: {
         status: { not: "deleted" },
-        memberships: { some: { userId: s.locals.user.id, status: "active" } },
+        memberships: { some: member },
       },
+      OR: [
+        { expenseId: null },
+        { trip: { memberships: { some: { ...member, role: "Owner" } } } },
+        { expense: { payer: member } },
+        { expense: { splits: { some: { member } } } },
+      ],
     },
     select: { key: true, name: true },
   });

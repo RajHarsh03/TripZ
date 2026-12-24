@@ -241,8 +241,10 @@ function TripApp(session: Session) {
     queryFn: () => api.list<Inbox>("/invites"),
     retry: retryRead,
   });
+  // Never reuse an older, unscoped trip snapshot after switching to private ledgers.
+  const tripKey = (id: string) => ["trip", id, "member-ledger"];
   const tripQuery = (id: string) => ({
-    queryKey: ["trip", id],
+    queryKey: tripKey(id),
     queryFn: () => api.send<Trip>({ path: "/trips/" + id }),
     staleTime: 15000,
     retry: retryRead,
@@ -418,7 +420,7 @@ function TripApp(session: Session) {
     const token = retry.current.get(fingerprint) || crypto.randomUUID();
     retry.current.set(fingerprint, token);
     const revoke = method === "DELETE" && url.startsWith("invites/");
-    const detailKey = ["trip", tripId];
+    const detailKey = tripKey(tripId);
     const pollWrite = url === "polls" || url.startsWith("polls/");
     const voteId =
       method === "PATCH" && /^polls\/[^/]+$/.test(url) ? url.slice(6) : "";

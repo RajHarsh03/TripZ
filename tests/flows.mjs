@@ -349,7 +349,7 @@ try {
   await p.keyboard.press("Escape");
   await recipient.close();
   await account("Riya");
-  await see("Everyone is settled up.");
+  await see("You’re settled up.");
   await tab("Polls");
   await click("Create poll");
   await field("Question", "Take the train?");

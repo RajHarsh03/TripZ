@@ -181,8 +181,8 @@ describe.runIf(
     ).expect(409);
     const alerts = async (n: number) =>
       (await call(n, "get", "/notifications").expect(200)).body;
-    for (const n of [1, 2])
-      expect(await alerts(n)).toEqual([
+    expect(await alerts(2)).toEqual([]);
+    expect(await alerts(1)).toEqual([
         expect.objectContaining({
           msg: expect.stringContaining("a added expense"),
         }),
@@ -225,6 +225,25 @@ describe.runIf(
       "b recorded a ₹1.01 repayment via UPI",
     );
     const confirm = "/settlements/" + payment.id + "/confirm";
+    const excluded = (await call(2, "get", path).expect(200)).body;
+    expect(excluded).toMatchObject({
+      expenses: [], payments: [],
+      summary: { spent: 0, suggestions: [], byCategory: {}, byDay: {} },
+    });
+    for (const resource of ["expenses", "settlements"])
+      expect((await call(2, "get", path + "/" + resource).expect(200)).body).toEqual([]);
+    for (const resource of ["balances", "budget"]) {
+      const result = (await call(2, "get", path + "/" + resource).expect(200)).body;
+      expect(result.net).toEqual({ [excluded.myMemberId]: 0 });
+      expect(result.spent).toBe(0);
+      expect(result.suggestions).toEqual([]);
+    }
+    for (const n of [0, 1]) {
+      const visible = (await call(n, "get", path).expect(200)).body;
+      expect(visible.expenses[0].title).toBe("Meal");
+      expect(visible.payments[0].id).toBe(payment.id);
+      expect(visible.summary.suggestions).toEqual([{ from: b, to: a, amount: 101 }]);
+    }
     await call(1, "post", confirm, 7).expect(403);
     expect(
       (await Promise.all([1, 2].map(() => call(0, "post", confirm, 7))))
@@ -257,7 +276,7 @@ describe.runIf(
       "Test · b added checklist “Packing”",
     ]);
     expect(await alerts(1)).toHaveLength(2);
-    expect(await alerts(2)).toHaveLength(1);
+    expect(await alerts(2)).toHaveLength(0);
     await call(1, "delete", path + "/members/" + a, 11).expect(403);
     await call(0, "delete", path + "/members/" + a, 11).expect(403);
     await call(0, "delete", path + "/leave", 11).expect(403);
@@ -269,7 +288,7 @@ describe.runIf(
         removedTripId: path.slice(7),
       }),
     ]);
-    expect(await alerts(2)).toHaveLength(1);
+    expect(await alerts(2)).toHaveLength(0);
     await call(2, "delete", path + "/leave", 12).expect(200);
     await call(2, "get", path).expect(403);
     expect((await alerts(0))[0].msg).toBe("Test · c left the trip");
@@ -373,5 +392,23 @@ describe.runIf(
     }
     await call(0, "post", "/settlements/" + sent.body.id + "/confirm", 13).expect(200);
     expect((await call(2, "get", tasks + "/balances")).body.net[viewer]).toBe(0);
+    // Same owner, two distinct bills. Only one member has repaid.
+    const editorId = (await call(1, "get", tasks).expect(200)).body.myMemberId;
+    await call(0, "post", tasks + "/expenses", 14, {
+      ...bill, title: "Taxi", weights: { [editorId]: 101 },
+    }).expect(200);
+    const editorTrip = (await call(1, "get", tasks).expect(200)).body;
+    expect(editorTrip.expenses).toMatchObject([{ title: "Taxi" }]);
+    expect(editorTrip.payments).toEqual([]);
+    expect(editorTrip.summary.suggestions).toEqual([
+      { from: editorId, to: ownerId, amount: 101 },
+    ]);
+    const viewerTrip = (await call(2, "get", tasks).expect(200)).body;
+    expect(viewerTrip.expenses).toMatchObject([{ title: "Meal" }]);
+    expect(viewerTrip.payments).toMatchObject([{ id: sent.body.id, state: "Confirmed" }]);
+    expect(viewerTrip.summary.suggestions).toEqual([]);
+    const ownerTrip = (await call(0, "get", tasks).expect(200)).body;
+    expect(ownerTrip.expenses).toHaveLength(2);
+    expect(ownerTrip.payments).toHaveLength(1);
   }, 30000);
 });

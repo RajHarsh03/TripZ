@@ -178,11 +178,12 @@ function Overview() {
           <ArrowRight />
         </button>
         <button className="panel summary" onClick={() => go(t.id, "Budget")}>
-          Trip spending<h2>{money(spent)}</h2>
+          {owner ? "Trip spending" : "Shared bills"}<h2>{money(spent)}</h2>
           <progress max={t.budget || spent || 1} value={spent} />
           <p>
-            {money(Math.abs(t.budget - spent))}{" "}
-            {spent > t.budget ? "over budget" : "remaining"}
+            {owner
+              ? money(Math.abs(t.budget - spent)) + (spent > t.budget ? " over budget" : " remaining")
+              : "Your share " + money(t.summary!.owed[user.id])}
           </p>
         </button>
       </div>

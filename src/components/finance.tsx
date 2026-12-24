@@ -30,6 +30,7 @@ export function Finance() {
     [q, search] = useState(""),
     [payer, by] = useState("");
   const { net, spent, paid, owed, byCategory, byDay, suggestions } = t.summary!;
+  const travelers = owner ? t.members : t.members.filter((m) => m.id === user.id);
   const name = (id: string) =>
     t.members.find((m) => m.id === id)?.name || "Former member";
   const costs = t.expenses
@@ -71,8 +72,8 @@ export function Finance() {
         <div className="kpis">
           {[
             ["Planned", t.budget],
-            ["Spent", spent],
-            ["Remaining", t.budget - spent],
+            [owner ? "Spent" : "Shared bills", spent],
+            [owner ? "Remaining" : "Your share", owner ? t.budget - spent : owed[user.id]],
           ].map(([k, n]) => (
             <div className="panel" key={k}>
               {k}
@@ -141,7 +142,7 @@ export function Finance() {
                 <strong>Paid</strong>
                 <strong>Share</strong>
               </div>
-              {t.members.map((m) => (
+              {travelers.map((m) => (
                 <div className="member line" key={m.id}>
                   <span>{m.name}</span>
                   {money(paid[m.id])}
@@ -164,7 +165,7 @@ export function Finance() {
         ) : (
           <>
             <div className="panel">
-              {t.members.map((m) => (
+              {travelers.map((m) => (
                 <div key={m.id} className="between line wrap">
                   <span className="row">
                     <Avatar p={m} />
@@ -183,7 +184,7 @@ export function Finance() {
             <p>
               Record a transfer after paying. Only the recipient can confirm it.
             </p>
-            {!suggestions.length && <Empty>Everyone is settled up.</Empty>}
+            {!suggestions.length && <Empty>{owner ? "Everyone is settled up." : "You’re settled up."}</Empty>}
             {suggestions.map((x) => (
               <div className="panel between wrap repaymentCard" key={x.from + x.to}>
                 <span>
@@ -255,7 +256,7 @@ export function Finance() {
       </Heading>
       <div className="panel between">
         <div>
-          Trip spending<h2>{money(spent)}</h2>
+          {owner ? "Trip spending" : "Shared bills"}<h2>{money(spent)}</h2>
         </div>
         <div>
           Your share<h3>{money(owed[user.id])}</h3>
@@ -280,7 +281,7 @@ export function Finance() {
           onPick={by}
           options={[
             ["", "All payers"],
-            ...t.members.map((m) => [m.id, m.name]),
+            ...t.members.filter((m) => owner || t.expenses.some((e) => !e.void && e.payer === m.id)).map((m) => [m.id, m.name]),
           ]}
         />
       </div>
