@@ -711,7 +711,7 @@ function Members() {
       </Heading>
       <div className="panel">
         {t.members.map((m) => (
-          <div key={m.id} className="between line wrap">
+          <div key={m.id} className="between line wrap tripMember">
             <div className="row">
               <Avatar p={m} />
               <div>

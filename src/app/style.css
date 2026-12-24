@@ -1596,6 +1596,59 @@ label.picker {
   flex-wrap: wrap;
 }
 
+@media (max-width: 680px) {
+  .tripMember {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 3px 9px;
+    overflow-wrap: anywhere;
+  }
+  .tripMember > .row:first-child,
+  .tripMember > .row:first-child > div:not(.avatar) {
+    display: contents;
+  }
+  .tripMember .avatar {
+    grid-area: 1 / 1 / 3 / 2;
+    width: 32px;
+    height: 32px;
+  }
+  .tripMember strong { grid-area: 1 / 2 / 2 / -1; }
+  .tripMember:has(> .tag) strong { grid-column-end: 3; }
+  .tripMember > .tag {
+    grid-area: 1 / 3;
+    padding: 3px 9px;
+    font-size: 12px;
+  }
+  .tripMember p {
+    grid-area: 2 / 2 / 3 / -1;
+    margin: 0;
+    font-size: 13px;
+  }
+  .tripMember > .row:last-child {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    margin-top: 9px;
+  }
+  .tripMember .choiceTrigger,
+  .tripMember .btn,
+  .overviewActions .btn {
+    min-width: 0;
+    min-height: 44px;
+    width: 100%;
+    font-size: 13px;
+    padding: 8px;
+  }
+  .heading .overviewActions:has(> :nth-child(2)) {
+    display: grid;
+    grid-template-columns: 1fr 1.2fr;
+    width: 100%;
+    gap: 12px;
+  }
+  .overviewActions .btn { justify-content: center; gap: 6px; }
+  .overviewActions .btn svg { width: 16px; height: 16px; }
+}
+
 .sharePage { overflow-wrap: anywhere; min-height: 100dvh; display: flow-root; }
 .sharePage .shell { width: min(1000px, 89%); }
 .sharePage > header { position: sticky; top: 0; z-index: 10; background-color: var(--paper); background-image: var(--trip-grid); background-size: var(--trip-grid-size); }
