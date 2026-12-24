@@ -1,0 +1,323 @@
+generator client {
+  previewFeatures = ["relationJoins"]
+  provider        = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("NEON_DATABASE_URL")
+}
+
+model User {
+  id          String       @id @default(uuid()) @db.Uuid
+  created     DateTime     @default(now()) @db.Timestamptz(3)
+  clerkId     String       @unique
+  name        String
+  email       String
+  memberships Membership[] @relation("MembershipuserId")
+  mutations   Mutation[]   @relation("MutationuserId")
+
+  @@map("users")
+}
+
+model Trip {
+  publicLink   PublicLink?
+  polls        Poll[]
+  id           String        @id @default(uuid()) @db.Uuid
+  created      DateTime      @default(now()) @db.Timestamptz(3)
+  title        String
+  place        String
+  start        DateTime      @db.Date
+  end          DateTime      @db.Date
+  zone         String
+  budget       BigInt
+  pic          Int
+  currency     String        @default("INR") @db.Char(3)
+  status       String
+  version      Int           @default(1)
+  memberships  Membership[]  @relation("MembershiptripId")
+  invitations  Invitation[]  @relation("InvitationtripId")
+  days         Day[]         @relation("DaytripId")
+  checklists   Checklist[]   @relation("ChecklisttripId")
+  expenses     Expense[]     @relation("ExpensetripId")
+  settlements  Settlement[]  @relation("SettlementtripId")
+  reservations Reservation[] @relation("ReservationtripId")
+  attachments  Attachment[]  @relation("AttachmenttripId")
+  mutations    Mutation[]    @relation("MutationtripId")
+  audits       Audit[]       @relation("AudittripId")
+
+  @@map("trips")
+}
+
+model Membership {
+  polls                Poll[]
+  votes                PollVote[]
+  id                   String       @id @default(uuid()) @db.Uuid
+  created              DateTime     @default(now()) @db.Timestamptz(3)
+  trip                 Trip         @relation("MembershiptripId", fields: [tripId], references: [id], onDelete: Restrict)
+  tripId               String       @db.Uuid
+  user                 User         @relation("MembershipuserId", fields: [userId], references: [id], onDelete: Restrict)
+  userId               String       @db.Uuid
+  role                 String
+  status               String
+  inviterInvitations   Invitation[] @relation("InvitationinviterId")
+  assigneeItems        Item[]       @relation("ItemassigneeId")
+  payerExpenses        Expense[]    @relation("ExpensepayerId")
+  authorExpenses       Expense[]    @relation("ExpenseauthorId")
+  memberSplits         Split[]      @relation("SplitmemberId")
+  senderSettlements    Settlement[] @relation("SettlementsenderId")
+  recipientSettlements Settlement[] @relation("SettlementrecipientId")
+  proposerSettlements  Settlement[] @relation("SettlementproposerId")
+  confirmerSettlements Settlement[] @relation("SettlementconfirmerId")
+  uploaderAttachments  Attachment[] @relation("AttachmentuploaderId")
+  actorAudits          Audit[]      @relation("AuditactorId")
+
+  @@unique([tripId, userId])
+  @@index([userId, status])
+  @@map("trip_members")
+}
+
+model Invitation {
+  id        String     @id @default(uuid()) @db.Uuid
+  created   DateTime   @default(now()) @db.Timestamptz(3)
+  trip      Trip       @relation("InvitationtripId", fields: [tripId], references: [id], onDelete: Restrict)
+  tripId    String     @db.Uuid
+  email     String
+  tokenHash String     @unique
+  role      String
+  expires   DateTime   @db.Timestamptz(3)
+  status    String
+  inviter   Membership @relation("InvitationinviterId", fields: [inviterId], references: [id], onDelete: Restrict)
+  inviterId String     @db.Uuid
+
+  @@index([tripId, status])
+  @@index([email, status])
+  @@map("trip_invites")
+}
+
+model Day {
+  id         String     @id @default(uuid()) @db.Uuid
+  created    DateTime   @default(now()) @db.Timestamptz(3)
+  trip       Trip       @relation("DaytripId", fields: [tripId], references: [id], onDelete: Restrict)
+  tripId     String     @db.Uuid
+  date       DateTime   @db.Date
+  title      String
+  activities Activity[] @relation("ActivitydayId")
+
+  @@unique([tripId, date])
+  @@map("itinerary_days")
+}
+
+model Activity {
+  id       String   @id @default(uuid()) @db.Uuid
+  created  DateTime @default(now()) @db.Timestamptz(3)
+  day      Day      @relation("ActivitydayId", fields: [dayId], references: [id], onDelete: Restrict)
+  dayId    String   @db.Uuid
+  title    String
+  location String
+  start    DateTime @db.Time(0)
+  end      DateTime @db.Time(0)
+  cost     BigInt
+  position Int
+  notes    String
+  version  Int      @default(1)
+
+  @@index([dayId, position])
+  @@map("activities")
+}
+
+model Checklist {
+  id      String   @id @default(uuid()) @db.Uuid
+  created DateTime @default(now()) @db.Timestamptz(3)
+  trip    Trip     @relation("ChecklisttripId", fields: [tripId], references: [id], onDelete: Restrict)
+  tripId  String   @db.Uuid
+  title   String
+  items   Item[]   @relation("ItemlistId")
+
+  @@map("checklists")
+}
+
+model Item {
+  id         String      @id @default(uuid()) @db.Uuid
+  created    DateTime    @default(now()) @db.Timestamptz(3)
+  list       Checklist   @relation("ItemlistId", fields: [listId], references: [id], onDelete: Restrict)
+  listId     String      @db.Uuid
+  assignee   Membership? @relation("ItemassigneeId", fields: [assigneeId], references: [id], onDelete: Restrict)
+  assigneeId String?     @db.Uuid
+  title      String
+  done       Boolean
+  updated    DateTime    @updatedAt @db.Timestamptz(3)
+  version    Int         @default(1)
+
+  @@map("checklist_items")
+}
+
+model Expense {
+  id          String       @id @default(uuid()) @db.Uuid
+  created     DateTime     @default(now()) @db.Timestamptz(3)
+  trip        Trip         @relation("ExpensetripId", fields: [tripId], references: [id], onDelete: Restrict)
+  tripId      String       @db.Uuid
+  payer       Membership   @relation("ExpensepayerId", fields: [payerId], references: [id], onDelete: Restrict)
+  payerId     String       @db.Uuid
+  author      Membership   @relation("ExpenseauthorId", fields: [authorId], references: [id], onDelete: Restrict)
+  authorId    String       @db.Uuid
+  title       String
+  amount      BigInt
+  currency    String       @default("INR") @db.Char(3)
+  category    String
+  date        DateTime     @db.Date
+  method      String
+  status      String
+  version     Int          @default(1)
+  splits      Split[]      @relation("SplitexpenseId")
+  attachments Attachment[] @relation("AttachmentexpenseId")
+
+  @@index([tripId, date])
+  @@map("expenses")
+}
+
+model Split {
+  id        String     @id @default(uuid()) @db.Uuid
+  created   DateTime   @default(now()) @db.Timestamptz(3)
+  expense   Expense    @relation("SplitexpenseId", fields: [expenseId], references: [id], onDelete: Restrict)
+  expenseId String     @db.Uuid
+  member    Membership @relation("SplitmemberId", fields: [memberId], references: [id], onDelete: Restrict)
+  memberId  String     @db.Uuid
+  amount    BigInt
+  weight    Decimal
+
+  @@unique([expenseId, memberId])
+  @@index([memberId, expenseId])
+  @@map("expense_splits")
+}
+
+model Settlement {
+  id          String      @id @default(uuid()) @db.Uuid
+  created     DateTime    @default(now()) @db.Timestamptz(3)
+  trip        Trip        @relation("SettlementtripId", fields: [tripId], references: [id], onDelete: Restrict)
+  tripId      String      @db.Uuid
+  sender      Membership  @relation("SettlementsenderId", fields: [senderId], references: [id], onDelete: Restrict)
+  senderId    String      @db.Uuid
+  recipient   Membership  @relation("SettlementrecipientId", fields: [recipientId], references: [id], onDelete: Restrict)
+  recipientId String      @db.Uuid
+  paymentMethod String?
+  amount      BigInt
+  state       String
+  proposer    Membership  @relation("SettlementproposerId", fields: [proposerId], references: [id], onDelete: Restrict)
+  proposerId  String      @db.Uuid
+  confirmer   Membership? @relation("SettlementconfirmerId", fields: [confirmerId], references: [id], onDelete: Restrict)
+  confirmerId String?     @db.Uuid
+  confirmedAt DateTime?   @db.Timestamptz(3)
+
+  @@index([tripId, state])
+  @@map("settlements")
+}
+
+model Reservation {
+  id          String       @id @default(uuid()) @db.Uuid
+  created     DateTime     @default(now()) @db.Timestamptz(3)
+  trip        Trip         @relation("ReservationtripId", fields: [tripId], references: [id], onDelete: Restrict)
+  tripId      String       @db.Uuid
+  type        String
+  title       String
+  ref         String
+  start       DateTime     @db.Timestamptz(3)
+  end         DateTime     @db.Timestamptz(3)
+  notes       String
+  status      String
+  version     Int          @default(1)
+  deleted     Boolean      @default(false)
+  attachments Attachment[] @relation("AttachmentreservationId")
+
+  @@map("reservations")
+}
+
+model Attachment {
+  id            String       @id @default(uuid()) @db.Uuid
+  created       DateTime     @default(now()) @db.Timestamptz(3)
+  trip          Trip         @relation("AttachmenttripId", fields: [tripId], references: [id], onDelete: Restrict)
+  tripId        String       @db.Uuid
+  expense       Expense?     @relation("AttachmentexpenseId", fields: [expenseId], references: [id], onDelete: Restrict)
+  expenseId     String?      @db.Uuid
+  reservation   Reservation? @relation("AttachmentreservationId", fields: [reservationId], references: [id], onDelete: Restrict)
+  reservationId String?      @db.Uuid
+  key           String       @unique
+  mime          String
+  size          BigInt
+  name          String
+  uploader      Membership   @relation("AttachmentuploaderId", fields: [uploaderId], references: [id], onDelete: Restrict)
+  uploaderId    String       @db.Uuid
+  status        String
+  staged        Boolean      @default(true)
+
+  @@index([tripId, status])
+  @@index([status, created])
+  @@map("attachments")
+}
+
+model Mutation {
+  id         String   @id @default(uuid()) @db.Uuid
+  created    DateTime @default(now()) @db.Timestamptz(3)
+  trip       Trip     @relation("MutationtripId", fields: [tripId], references: [id], onDelete: Restrict)
+  tripId     String   @db.Uuid
+  user       User     @relation("MutationuserId", fields: [userId], references: [id], onDelete: Restrict)
+  userId     String   @db.Uuid
+  key        String
+  hash       String
+  resourceId String   @db.Uuid
+  status     String
+  result     Json
+
+  @@unique([tripId, userId, key])
+  @@map("mutation_requests")
+}
+
+model Audit {
+  id      String     @id @default(uuid()) @db.Uuid
+  created DateTime   @default(now()) @db.Timestamptz(3)
+  trip    Trip       @relation("AudittripId", fields: [tripId], references: [id], onDelete: Restrict)
+  tripId  String     @db.Uuid
+  actor   Membership @relation("AuditactorId", fields: [actorId], references: [id], onDelete: Restrict)
+  actorId String     @db.Uuid
+  action  String
+  entity  String
+  target  String     @db.Uuid
+  summary Json
+
+  @@index([tripId, created])
+  @@map("audit_logs")
+}
+
+model PublicLink {
+  tripId String @id @db.Uuid
+  trip   Trip   @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  token  String @unique
+
+  @@map("public_links")
+}
+
+model Poll {
+  id       String     @id @default(uuid()) @db.Uuid
+  tripId   String     @db.Uuid
+  trip     Trip       @relation(fields: [tripId], references: [id], onDelete: Restrict)
+  authorId String     @db.Uuid
+  author   Membership @relation(fields: [authorId], references: [id], onDelete: Restrict)
+  question String
+  options  String[]
+  created  DateTime   @default(now()) @db.Timestamptz(3)
+  votes    PollVote[]
+
+  @@index([tripId, created])
+  @@map("polls")
+}
+
+model PollVote {
+  pollId   String     @db.Uuid
+  memberId String     @db.Uuid
+  poll     Poll       @relation(fields: [pollId], references: [id], onDelete: Cascade)
+  member   Membership @relation(fields: [memberId], references: [id], onDelete: Restrict)
+  choice   Int
+
+  @@id([pollId, memberId])
+  @@map("poll_votes")
+}
