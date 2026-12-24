@@ -1,0 +1,97 @@
+.trigger,
+.bar,
+.controls {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.trigger {
+  font-weight: 650;
+  text-align: left;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.trigger:hover span {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.trigger svg {
+  color: #b04518;
+}
+.modal:global(.dialog) {
+  width: min(900px, 94vw);
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.bar,
+.controls {
+  padding: 16px 20px;
+  justify-content: space-between;
+  flex-shrink: 0;
+}
+.bar h2 {
+  font-size: 18px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.modal button {
+  padding: 6px;
+  border-radius: 8px;
+}
+.modal button:hover {
+  background: var(--paper);
+}
+.area {
+  height: 65dvh;
+  min-height: 100px;
+  display: flex;
+  overflow: auto;
+  position: relative;
+  background: #efeee9;
+  border-block: 1px solid var(--line);
+  padding: 16px;
+}
+.area > * {
+  margin: auto;
+  flex: none;
+}
+.area span {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+}
+.area canvas {
+  max-width: none;
+  box-shadow: 0 1px 6px #0002;
+}
+.area img {
+  object-fit: contain;
+}
+.controls {
+  flex-wrap: wrap;
+  min-height: 74px;
+  font-size: 14px;
+  font-weight: 650;
+}
+.controls a {
+  margin-left: auto;
+  color: var(--ink);
+}
+@media (max-width: 560px) {
+  .bar,
+  .controls {
+    padding: 12px;
+    gap: 8px;
+  }
+  .controls a {
+    justify-content: center;
+    width: 100%;
+  }
+  .area {
+    height: 58dvh;
+  }
+}
