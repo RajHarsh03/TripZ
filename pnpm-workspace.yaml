@@ -1,0 +1,2 @@
+packages: ['.']
+onlyBuiltDependencies: [sharp, esbuild, prisma, '@prisma/client', '@prisma/engines', '@embedded-postgres/windows-x64']
