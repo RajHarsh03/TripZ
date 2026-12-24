@@ -432,7 +432,8 @@ try {
   ).toHaveText("Viewer");
   await expect(p.locator(".toast")).toHaveCount(0);
   await account("Riya");
-  await see("Viewer access · Read only");
+  await p.locator(".content").waitFor();
+  await expect(p.locator(".content")).not.toContainText("Viewer access");
   await tab("Polls");
   await see("Take the morning train?");
   await expect(
@@ -455,6 +456,7 @@ try {
   await see("Taxi");
   await account("Riya");
   await click("Balances", p.locator(".content"));
+  await expect(p.locator(".content")).not.toContainText("Viewer access");
   await click("Record payment");
   const method = modal.getByRole("combobox", { name: "Payment method" });
   await expect(method).toHaveText("UPI");

@@ -56,7 +56,7 @@ const nav = {
   Settings,
 };
 export function Workspace() {
-  const { t, go, page, user, edit } = useApp(),
+  const { t, go, page, user } = useApp(),
     role = t.members.find((x) => x.id === user.id)?.role;
   const section = page === "Balances" ? "Expenses" : page;
   return (
@@ -103,17 +103,7 @@ export function Workspace() {
           ))}
         </aside>
         <section className="content" key={page}>
-          {!edit && (
-            <p className="notice">
-              {t.archived
-                ? "Archived trip · Read only"
-                : section === "Expenses"
-                  ? "Viewer access · You can record your own payments"
-                : page === "Polls"
-                  ? "Viewer access · You can vote"
-                  : "Viewer access · Read only"}
-            </p>
-          )}
+          {t.archived && <p className="notice">Archived trip · Read only</p>}
           {page === "Itinerary" ? (
             <Agenda />
           ) : page === "Bookings" ? (
