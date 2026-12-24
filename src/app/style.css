@@ -938,6 +938,18 @@ aside button[aria-current] {
 .panel .attachmentRow + .attachFile {
   margin-top: 0;
 }
+.repaymentCard {
+  row-gap: 14px;
+  overflow-wrap: anywhere;
+}
+.repaymentCard > :last-child:not(:first-child) {
+  margin-inline-start: auto;
+}
+@media (max-width: 680px) {
+  .repaymentCard > :first-child { flex-basis: 100%; }
+  .repaymentCard > .row { gap: 12px; }
+  .repaymentCard .btn { min-height: 44px; }
+}
 .expenseActions:not(:empty) {
   container-type: inline-size;
   margin-top: 14px;

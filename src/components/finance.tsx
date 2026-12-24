@@ -185,7 +185,7 @@ export function Finance() {
             </p>
             {!suggestions.length && <Empty>Everyone is settled up.</Empty>}
             {suggestions.map((x) => (
-              <div className="panel between wrap" key={x.from + x.to}>
+              <div className="panel between wrap repaymentCard" key={x.from + x.to}>
                 <span>
                   {name(x.from)} → {name(x.to)} ·{" "}
                   <strong>{money(x.amount)}</strong>
@@ -209,7 +209,7 @@ export function Finance() {
         <Heading title="Repayment history" />
         {!t.payments.length && <Empty>No repayments yet.</Empty>}
         {t.payments.map((x) => (
-          <div key={x.id} className="panel between wrap">
+          <div key={x.id} className="panel between wrap repaymentCard">
             <div>
               {name(x.from)} → {name(x.to)}
               <p>
@@ -217,7 +217,7 @@ export function Finance() {
                 {x.paymentMethod && " · " + x.paymentMethod} · {x.state}
               </p>
             </div>
-            {edit && x.state === "Pending" && (
+            {edit && x.state === "Pending" && (x.to === user.id || x.from === user.id) && (
               <div className="row">
                 {x.to === user.id && (
                   <>
