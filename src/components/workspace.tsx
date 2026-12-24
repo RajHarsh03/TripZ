@@ -107,7 +107,11 @@ export function Workspace() {
             <p className="notice">
               {t.archived
                 ? "Archived trip · Read only"
-                : "Viewer access · Add entries and settle payments. Editing and deleting are off."}
+                : section === "Expenses"
+                  ? "Viewer access · You can record your own payments"
+                : page === "Polls"
+                  ? "Viewer access · You can vote"
+                  : "Viewer access · Read only"}
             </p>
           )}
           {page === "Itinerary" ? (
@@ -142,7 +146,7 @@ export function Workspace() {
   );
 }
 function Overview() {
-  const { t, go, open, owner, user } = useApp(),
+  const { t, go, open, edit, owner, user } = useApp(),
     { spent, net } = t.summary!,
     tasks = t.lists.flatMap((l) => l.items);
   const links = [
@@ -157,7 +161,7 @@ function Overview() {
   return (
     <>
       <Heading title="Overview">
-        {!t.archived && (
+        {edit && (
           <div className="row overviewActions">
             {owner && (
               <Button variant="light" onClick={() => open("editTrip", t.id)}>
@@ -229,7 +233,7 @@ function Timeline({ date }: { date: string }) {
       {!rows.length && (
         <Empty>
           Nothing planned for {fmt(date)}.
-          {!t.archived && (
+          {edit && (
             <Button onClick={() => open("activity", "", date)}>
               Plan an activity
             </Button>
@@ -277,7 +281,7 @@ function Timeline({ date }: { date: string }) {
   );
 }
 function Agenda() {
-  const { t, open } = useApp();
+  const { t, open, edit } = useApp();
   const [view, pick] = useState("Day plan"),
     [day, set] = useState(0);
   const n = days(t),
@@ -286,7 +290,7 @@ function Agenda() {
   return (
     <>
       <Heading title="Itinerary">
-        {!t.archived && (
+        {edit && (
           <Button onClick={() => open("activity", "", date)}>
             <Plus />
             Add activity
@@ -374,7 +378,7 @@ export function Files({ parent }: { parent?: string }) {
           {f.pending ? (
             <div className="row wrap">
               <span>{f.name} · Upload incomplete</span>
-              {!t.archived && f.by === user.id && (
+              {edit && (
                 <Button
                   variant="light"
                   disabled={!!retrying}
@@ -417,7 +421,7 @@ function Bookings() {
   return (
     <>
       <Heading title="Bookings & files">
-        {!t.archived && (
+        {edit && (
           <Button onClick={() => open("booking")}>
             <Plus />
             Add booking
@@ -473,7 +477,7 @@ function Bookings() {
                 </p>
                 <p>{x.notes}</p>
                 <Files parent={x.id} />
-                {!t.archived && (
+                {edit && (
                   <Button className="attachFile" variant="ghost" onClick={() => open("attach", x.id)}>
                     <Paperclip />
                     Attach file
@@ -500,7 +504,7 @@ function Polls() {
   return (
     <>
       <Heading title="Polls">
-        {!t.archived && (
+        {edit && (
           <Button onClick={() => open("poll")}>
             <Plus />
             Create poll
@@ -509,7 +513,7 @@ function Polls() {
       </Heading>
       {!t.polls.length && (
         <Empty>
-          {!t.archived ? "Ask the group a question to get started." : "No polls yet."}
+          {edit ? "Ask the group a question to get started." : "No polls yet."}
         </Empty>
       )}
       {t.polls.map((poll) => (
@@ -584,7 +588,7 @@ function Lists() {
   return (
     <>
       <Heading title="Checklists">
-        {!t.archived && (
+        {edit && (
           <Button onClick={() => open("list")}>
             <Plus />
             New list
@@ -636,7 +640,7 @@ function Lists() {
                 </div>
               </header>
               <div className="taskBody">
-                {t.archived && !l.items.length && <p>No items yet.</p>}
+                {!edit && !l.items.length && <p>No items yet.</p>}
                 {l.items.map((x) => {
                   const p = t.members.find((m) => m.id === x.who);
                   const canCheck = !t.archived && (x.who ? x.who === user.id : edit);
@@ -679,7 +683,7 @@ function Lists() {
                     </div>
                   );
                 })}
-                {!t.archived && (
+                {edit && (
                   <Button
                     variant="ghost"
                     onClick={() => open("task", "", l.id)}
@@ -750,8 +754,8 @@ function Members() {
         ))}
       </div>
       <p>
-        Viewers can add entries and settle payments. Editors can also manage
-        plans and their own expenses. Only owners manage invitations and trip settings.
+        Editors can manage plans and their own expenses. Viewers have read-only
+        access. Only owners manage invitations and trip settings.
       </p>
       {owner && !t.invites.length && <Empty>No pending invitations.</Empty>}
       {owner && !!t.invites.length && (

@@ -432,13 +432,13 @@ try {
   ).toHaveText("Viewer");
   await expect(p.locator(".toast")).toHaveCount(0);
   await account("Riya");
-  await see("Viewer access · Add entries and settle payments. Editing and deleting are off.");
+  await see("Viewer access · Read only");
   await tab("Polls");
   await see("Take the morning train?");
   await expect(
     p.getByRole("button", { name: /^(Edit|Delete) poll$/ }),
   ).toHaveCount(0);
-  await expect(p.getByRole("button", { name: "Create poll" })).toBeVisible();
+  await expect(p.getByRole("button", { name: "Create poll" })).toHaveCount(0);
   await click("Sunday");
   await see("1 vote · You voted Sunday");
   await click("Friday");
@@ -446,8 +446,28 @@ try {
   await p.reload();
   await see("1 vote · You voted Friday");
   await tab("Expenses");
-  await expect(p.getByText("Add expense")).toBeVisible();
-  await expect(p.getByRole("button", { name: /^(Edit|Delete) expense$/ })).toHaveCount(0);
+  await expect(p.getByText("Add expense")).toHaveCount(0);
+  await account("Arjun");
+  await click("Add expense");
+  await field("Expense name", "Taxi");
+  await field("Amount (₹)", "40");
+  await submit("Add expense");
+  await see("Taxi");
+  await account("Riya");
+  await click("Balances", p.locator(".content"));
+  await click("Record payment");
+  const method = modal.getByRole("combobox", { name: "Payment method" });
+  await expect(method).toHaveText("UPI");
+  await method.click();
+  await p.getByRole("option", { name: "Cash" }).click();
+  await submit("Send for confirmation");
+  await see("₹20 · Cash · Pending");
+  await expect(p.getByRole("button", { name: /^(Confirm|Reject|Cancel)$/ })).toHaveCount(0);
+  await account("Arjun");
+  await click("Confirm");
+  await submit("Confirm repayment");
+  await see("₹20 · Cash · Confirmed");
+  await account("Riya");
   await tab("Settings");
   await click("Leave trip");
   await click("Cancel", modal);

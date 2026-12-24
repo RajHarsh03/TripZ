@@ -114,7 +114,11 @@ route("post", "/trips/:trip/settlements", async ({ tx, actor, trip, body }) => {
     .parse(body);
   const tripId = trip.id,
     from = actor.id;
-  await member(tx, tripId, to);
+  requireThat(
+    (await member(tx, tripId, to)).role !== "Viewer",
+    409,
+    "Recipient needs editor access to confirm",
+  );
   const { summary, payments } = await ledger(tx, tripId);
   const net = { ...summary.net };
   for (const p of payments.filter((p) => p.state === "Pending")) {

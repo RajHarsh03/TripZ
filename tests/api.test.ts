@@ -110,8 +110,12 @@ describe.runIf(
     }
     const a = (await call(0, "get", path).expect(200)).body.myMemberId,
       b = (await call(1, "get", path)).body.myMemberId;
+    await call(2, "post", path + "/checklists", 5, { title: "List" }).expect(
+      403,
+    );
     await call(1, "delete", path, 5).expect(403);
     const poll = { question: "Which day?", options: ["Friday", "Saturday"] };
+    await call(2, "post", path + "/polls", 5, poll).expect(403);
     const polls = other + "/polls";
     const saved = (await call(0, "post", polls, 3, poll).expect(200)).body;
     await call(0, "patch", path + "/polls/" + saved.id, 5, {
@@ -349,33 +353,16 @@ describe.runIf(
     await call(0, "patch", taskPath, 10, { done: true }).expect(200);
     expect(await Promise.all([1, 2].map(checklistAlerts))).toEqual(before);
     for (const messages of before) expect(messages.slice(1)).toEqual(additions);
-
     const ownerId = (await call(0, "get", tasks)).body.myMemberId;
-    const viewerExpense = { ...expense, payer: ownerId, weights: { [viewer]: 101 } };
-    const added = await call(2, "post", tasks + "/expenses", 11, viewerExpense).expect(200);
-    const expensePath = "/expenses/" + added.body.id;
-    await call(2, "patch", expensePath, 12, viewerExpense).expect(403);
-    await call(2, "delete", expensePath, 12).expect(403);
-    const pay = { to: ownerId, amount: 101, paymentMethod: "UPI" };
-    const paymentPath = tasks + "/settlements";
-    const sent = await call(2, "post", paymentPath, 12, pay).expect(200);
-    const sentPath = "/settlements/" + sent.body.id;
-    await call(2, "post", sentPath + "/confirm", 13).expect(403);
-    await call(2, "post", sentPath + "/cancel", 13).expect(200);
-    const retry = await call(2, "post", paymentPath, 14, pay).expect(200);
-    await call(0, "post", "/settlements/" + retry.body.id + "/confirm", 15).expect(200);
-    await call(0, "post", tasks + "/expenses", 16, {
-      ...expense, payer: viewer, weights: { [ownerId]: 101 },
-    }).expect(200);
-    const cash = { ...pay, to: viewer, paymentMethod: "Cash" };
-    const first = await call(0, "post", paymentPath, 17, cash).expect(200);
-    await call(2, "post", "/settlements/" + first.body.id + "/reject", 18).expect(200);
-    const second = await call(0, "post", paymentPath, 19, cash).expect(200);
-    await call(2, "post", "/settlements/" + second.body.id + "/confirm", 20).expect(200);
+    const bill = { ...expense, payer: ownerId, weights: { [viewer]: 101 } };
+    await call(2, "post", tasks + "/expenses", 11, bill).expect(403);
+    await call(0, "post", tasks + "/expenses", 11, bill).expect(200);
+    const record = { to: ownerId, amount: 101, paymentMethod: "UPI" };
+    const sent = await call(2, "post", tasks + "/settlements", 12, record).expect(200);
+    for (const action of ["cancel", "reject", "confirm"]) {
+      await call(2, "post", "/settlements/" + sent.body.id + "/" + action, 13).expect(403);
+    }
+    await call(0, "post", "/settlements/" + sent.body.id + "/confirm", 13).expect(200);
     expect((await call(2, "get", tasks + "/balances")).body.net[viewer]).toBe(0);
-    const created = await call(2, "post", tasks + "/checklists", 21, { title: "List" }).expect(200);
-    await call(2, "delete", tasks + "/checklists/" + created.body.id, 22).expect(403);
-    const viewerPoll = await call(2, "post", tasks + "/polls", 22, poll).expect(200);
-    await call(2, "delete", tasks + "/polls/" + viewerPoll.body.id, 23).expect(403);
   }, 30000);
 });

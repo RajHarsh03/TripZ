@@ -4,18 +4,6 @@ import { createHash } from "node:crypto";
 import { db, type Tx, id, requireThat } from "./core";
 import { z } from "zod";
 export const router = Router();
-// Only these POST routes add entries or act on a member's own repayment.
-const viewerPosts = new Set([
-  "/trips/:trip/activities",
-  "/trips/:trip/reservations",
-  "/trips/:trip/checklists",
-  "/trips/:trip/checklists/:key/items",
-  "/trips/:trip/expenses",
-  "/trips/:trip/settlements",
-  "/settlements/:key/confirm",
-  "/settlements/:key/reject",
-  "/settlements/:key/cancel",
-]);
 export const hash = (v: string) => createHash("sha256").update(v).digest("hex");
 export function page(r: Request) {
   const { offset, limit } = z
@@ -105,8 +93,8 @@ export function route(
         requireThat(
           actor &&
             (!owner || actor.role === "Owner") &&
-            (!write || actor.role !== "Viewer" || entity === "leave" ||
-              taskToggle || (method === "post" && viewerPosts.has(path))),
+            (!write || actor.role !== "Viewer" || entity === "leave" || taskToggle ||
+              (method === "post" && path === "/trips/:trip/settlements")),
           403,
           "Access denied",
         );

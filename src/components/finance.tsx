@@ -217,7 +217,7 @@ export function Finance() {
                 {x.paymentMethod && " · " + x.paymentMethod} · {x.state}
               </p>
             </div>
-            {!t.archived && x.state === "Pending" && (
+            {edit && x.state === "Pending" && (
               <div className="row">
                 {x.to === user.id && (
                   <>
@@ -246,7 +246,7 @@ export function Finance() {
   return (
     <>
       <Heading title="Expenses">
-        {!t.archived && (
+        {edit && (
           <Button onClick={() => open("expense")}>
             <Plus />
             Add expense
@@ -335,18 +335,20 @@ export function Finance() {
             </p>
           ))}
           <Files parent={x.id} />
-          {!t.archived && (owner || x.by === user.id) && (
+          {edit && (
             <div className="row expenseActions">
-              {edit && x.by === user.id && !x.locked && (
+              {x.by === user.id && !x.locked && (
                 <Button variant="light" onClick={() => open("expense", x.id)}>
                   <Pencil />
                   Edit expense
                 </Button>
               )}
-              <Button variant="ghost" onClick={() => open("attach", x.id)}>
-                <Paperclip />
-                Add receipt
-              </Button>
+              {(owner || x.by === user.id) && (
+                <Button variant="ghost" onClick={() => open("attach", x.id)}>
+                  <Paperclip />
+                  Add receipt
+                </Button>
+              )}
             </div>
           )}
         </details>

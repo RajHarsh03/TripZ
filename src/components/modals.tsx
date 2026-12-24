@@ -282,7 +282,9 @@ export function Modals() {
       </Dialog>
     );
   }
-  if (!edit)
+  const ownRepayment = kind === "payment" && !t.archived &&
+    t.summary?.suggestions.some((s) => s.from === user.id && s.to === id);
+  if (!edit && !ownRepayment)
     return (
       <Dialog title="Read only" close={close}>
         You cannot make changes to this trip.
@@ -592,6 +594,10 @@ export function Modals() {
           ensure(
             amount > 0 && amount <= p.amount,
             "Check the suggested amount.",
+          );
+          ensure(
+            t.members.find((m) => m.id === id)?.role !== "Viewer",
+            "The recipient needs editor access.",
           );
           ensure(
             !t.payments.some(
