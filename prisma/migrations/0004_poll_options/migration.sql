@@ -1,0 +1,10 @@
+BEGIN;
+ALTER TABLE polls ADD COLUMN options text[] NOT NULL DEFAULT ARRAY['Yes','No'];
+ALTER TABLE polls ALTER COLUMN options DROP DEFAULT;
+ALTER TABLE polls ADD CONSTRAINT poll_option_count CHECK (cardinality(options) BETWEEN 2 AND 10);
+ALTER TABLE poll_votes ADD COLUMN choice integer;
+UPDATE poll_votes SET choice = CASE WHEN yes THEN 0 ELSE 1 END;
+ALTER TABLE poll_votes ALTER COLUMN choice SET NOT NULL;
+ALTER TABLE poll_votes ADD CONSTRAINT poll_choice_index CHECK (choice BETWEEN 0 AND 9);
+ALTER TABLE poll_votes DROP COLUMN yes;
+COMMIT;
