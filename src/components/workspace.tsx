@@ -372,7 +372,7 @@ export function Files({ parent }: { parent?: string }) {
   return (
     <>
       {files.map((f) => (
-        <div key={f.id} className="between line deleteRow">
+        <div key={f.id} className="between line deleteRow attachmentRow">
           {f.pending ? (
             <div className="row wrap">
               <span>{f.name} · Upload incomplete</span>
@@ -476,7 +476,7 @@ function Bookings() {
                 <p>{x.notes}</p>
                 <Files parent={x.id} />
                 {edit && (
-                  <Button variant="ghost" onClick={() => open("attach", x.id)}>
+                  <Button className="attachFile" variant="ghost" onClick={() => open("attach", x.id)}>
                     <Paperclip />
                     Attach file
                   </Button>

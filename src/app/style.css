@@ -879,6 +879,52 @@ aside button[aria-current] {
 .panel .ghost {
   margin-top: 10px;
 }
+.line.attachmentRow {
+  flex-wrap: nowrap;
+  padding-block: 10px;
+  overflow-wrap: anywhere;
+}
+.attachmentRow > :first-child {
+  min-width: 0;
+}
+.attachmentRow > button > svg {
+  flex-shrink: 0;
+}
+.panel .attachFile {
+  margin-top: 6px;
+  padding-inline: 0;
+  min-height: 44px;
+}
+.panel .attachmentRow + .attachFile {
+  margin-top: 0;
+}
+.expenseActions:not(:empty) {
+  container-type: inline-size;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid #e8e8e2;
+}
+.panel .expenseActions .btn {
+  margin: 0;
+  min-height: 44px;
+}
+@container (max-width: 355px) {
+  .expenseActions .btn {
+    flex: 1;
+    min-width: 0;
+    padding-inline: 4px;
+    font-size: 13px;
+    gap: 5px;
+    white-space: normal;
+  }
+  .expenseActions .btn svg {
+    width: 16px;
+    height: 16px;
+  }
+}
+@container (max-width: 280px) {
+  .expenseActions .btn svg { display: none; }
+}
 button.panel:hover {
   border-color: var(--ink);
   box-shadow: 2px 2px var(--ink);

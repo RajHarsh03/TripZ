@@ -336,7 +336,7 @@ export function Finance() {
           ))}
           <Files parent={x.id} />
           {edit && (
-            <div className="row wrap">
+            <div className="row expenseActions">
               {x.by === user.id && !x.locked && (
                 <Button variant="light" onClick={() => open("expense", x.id)}>
                   <Pencil />
