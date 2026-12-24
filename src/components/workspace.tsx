@@ -824,7 +824,11 @@ function Preferences() {
             <strong>Leave this trip</strong>
             <p>You’ll need a new invitation to rejoin.</p>
           </div>
-          <Button variant="danger" onClick={() => open("leaveTrip")}>
+          <Button
+            variant="danger"
+            style={{ marginInlineStart: "auto" }}
+            onClick={() => open("leaveTrip")}
+          >
             Leave trip
           </Button>
         </div>

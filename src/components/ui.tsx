@@ -266,13 +266,17 @@ export function Avatar({ p }: { p: Person }) {
   );
 }
 export function Group({ t }: { t: Trip }) {
+  const visible = t.members.slice(0, 3);
+  const remaining = t.members.length - visible.length;
   return (
     <div className="avatars">
-      {t.members.slice(0, 4).map((m) => (
+      {visible.map((m) => (
         <Avatar p={m} key={m.id} />
       ))}
-      {t.members.length > 4 && (
-        <span className="avatar">+{t.members.length - 4}</span>
+      {remaining > 0 && (
+        <span className="avatar" style={{ minWidth: "fit-content", paddingInline: 4 }}>
+          +{remaining}
+        </span>
       )}
     </div>
   );
