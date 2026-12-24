@@ -1,0 +1,308 @@
+import { test, expect, describe } from "vitest";
+import request from "supertest";
+import { db } from "../src/api/core";
+import { application } from "../src/api/app";
+describe.runIf(
+  process.env.TRIPZ_EPHEMERAL === "1" &&
+    new URL(process.env.NEON_DATABASE_URL || "http://invalid").hostname ===
+      "127.0.0.1",
+)("PostgreSQL", () => {
+  test("migration and health", async () => {
+    const http = request(
+      application([(_r, s) => s.sendStatus(401)], "http://127.0.0.1:3010"),
+    );
+    await http.get("/health").expect(200);
+    await http.get("/ready").expect(200);
+    await http.get("/api/me").expect(401);
+    const user = await db.user.create({
+      data: { clerkId: "new-account", name: "New", email: "new@example.com" },
+    });
+    const client = request(
+      application(
+        [
+          (_, s, next) => {
+            s.locals.user = user;
+            next();
+          },
+        ],
+        "http://127.0.0.1:3010",
+      ),
+    );
+    await client
+      .get("/api/trips")
+      .set("Authorization", "Bearer fixture")
+      .expect(200, []);
+  });
+
+  test("permissions, retry, concurrent repayment, archival and isolation", async () => {
+    const users = await Promise.all(
+      ["a", "b", "c", "d"].map((name) =>
+        db.user.create({
+          data: { name, email: name + "@example.com", clerkId: name },
+        }),
+      ),
+    );
+    const http = request(
+      application(
+        [
+          (r, s, next) => {
+            s.locals.user = users[Number(r.get("Authorization")!.slice(7))];
+            next();
+          },
+        ],
+        "http://127.0.0.1:3010",
+      ),
+    );
+    const call = (
+      who: number,
+      method: "get" | "post" | "patch" | "delete",
+      path: string,
+      v = 0,
+      data = {},
+      token = crypto.randomUUID(),
+    ) =>
+      http[method]("/api" + path)
+        .set("Authorization", "Bearer " + who)
+        .set("If-Match", String(v))
+        .set("Idempotency-Key", token)
+        .send(data);
+    const fields = {
+      title: "Test",
+      place: "Test",
+      pic: 16,
+      start: "2027-01-01",
+      end: "2027-01-03",
+      budget: 5000,
+      zone: "UTC",
+    };
+    const path =
+      "/trips/" +
+      (await call(0, "post", "/trips", 0, fields).expect(200)).body.id;
+    const other =
+      "/trips/" +
+      (await call(0, "post", "/trips", 0, fields).expect(200)).body.id;
+    const invite = (
+      await call(0, "post", other + "/invites", 1, {
+        email: users[3].email,
+        role: "Viewer",
+      }).expect(200)
+    ).body.id;
+    const revoke = other + "/invites/" + invite;
+    await call(1, "delete", revoke, 2).expect(403);
+    await call(0, "delete", revoke, 1).expect(409);
+    await call(0, "delete", revoke, 2).expect(200);
+    await call(3, "post", "/invites/accept", 0, { id: invite }).expect(404);
+    expect((await call(0, "get", other)).body.version).toBe(3);
+    expect(
+      await db.audit.count({ where: { target: invite, action: "delete" } }),
+    ).toBe(1);
+    await call(1, "get", path).expect(403);
+    for (const n of [1, 2]) {
+      const { id } = (
+        await call(0, "post", path + "/invites", 2 * n - 1, {
+          email: users[n].email,
+          role: n === 1 ? "Editor" : "Viewer",
+        }).expect(200)
+      ).body;
+      await call(3, "post", "/invites/accept", 0, { id }).expect(404);
+      await call(n, "post", "/invites/accept", 0, { id }).expect(200);
+      await call(n, "post", "/invites/accept", 0, { id }).expect(404);
+    }
+    const a = (await call(0, "get", path).expect(200)).body.myMemberId,
+      b = (await call(1, "get", path)).body.myMemberId;
+    await call(2, "post", path + "/checklists", 5, { title: "List" }).expect(
+      403,
+    );
+    await call(1, "delete", path, 5).expect(403);
+    const poll = { question: "Which day?", options: ["Friday", "Saturday"] };
+    await call(2, "post", path + "/polls", 5, poll).expect(403);
+    const polls = other + "/polls";
+    const saved = (await call(0, "post", polls, 3, poll).expect(200)).body;
+    await call(0, "patch", path + "/polls/" + saved.id, 5, {
+      choice: 0,
+    }).expect(400);
+    await call(0, "patch", polls + "/" + saved.id, 4, { choice: 2 }).expect(
+      400,
+    );
+    await call(1, "patch", polls + "/" + saved.id, 4, { choice: 1 }).expect(
+      403,
+    );
+    const votes = await Promise.all(
+      [0, 1].map((choice) =>
+        call(0, "patch", polls + "/" + saved.id, 4, { choice }),
+      ),
+    );
+    expect(votes.map((v) => v.status).sort()).toEqual([200, 409]);
+    expect(await db.pollVote.count({ where: { pollId: saved.id } })).toBe(1);
+    for (const who of [1, 2]) {
+      await call(who, "post", path + "/sharing", 5).expect(403);
+      await call(who, "delete", path + "/sharing", 5).expect(403);
+    }
+    await http.get("/api/public-trip").expect(404);
+    await http.post("/api/public-trip").expect(401);
+    await http
+      .get("/api/public-trip")
+      .set("X-Trip-Link", "x".repeat(43))
+      .expect(404);
+    await call(0, "patch", path, 2, fields).expect(409);
+    const expense = {
+      title: "Meal",
+      payer: a,
+      amount: 101,
+      date: fields.start,
+      category: "Food",
+      method: "Exact",
+      weights: { [b]: 101 },
+    };
+    await call(0, "post", path + "/expenses", 5, {
+      ...expense,
+      amount: 99,
+    }).expect(400);
+    expect(await db.expense.count()).toBe(0);
+    const key = crypto.randomUUID();
+    const responses = await Promise.all(
+      [1, 2].map(() =>
+        call(0, "post", path + "/expenses", 5, expense, key).expect(200),
+      ),
+    );
+    expect(responses[0].body).toEqual(responses[1].body);
+    await call(
+      0,
+      "post",
+      path + "/expenses",
+      5,
+      { ...expense, title: "changed" },
+      key,
+    ).expect(409);
+    const alerts = async (n: number) =>
+      (await call(n, "get", "/notifications").expect(200)).body;
+    for (const n of [1, 2])
+      expect(await alerts(n)).toEqual([
+        expect.objectContaining({
+          msg: expect.stringContaining("a added expense"),
+        }),
+      ]);
+    expect(await alerts(3)).toEqual([]);
+    expect((await alerts(0)).map((n: { msg: string }) => n.msg).sort()).toEqual(
+      [
+        "Test · b accepted your invitation and joined the trip",
+        "Test · c accepted your invitation and joined the trip",
+      ],
+    );
+    const declined = (
+      await call(0, "post", other + "/invites", 5, {
+        email: users[3].email,
+        role: "Viewer",
+      }).expect(200)
+    ).body.id;
+    await call(3, "post", "/invites/decline", 0, { id: declined }).expect(200);
+    await call(3, "post", "/invites/decline", 0, { id: declined }).expect(404);
+    await call(3, "get", other).expect(403);
+    expect((await alerts(0))[0].msg).toBe("Test · d declined your invitation");
+    expect(await alerts(3)).toEqual([]);
+    const cost = "/expenses/" + responses[0].body.id;
+    await call(1, "delete", cost, 6).expect(403);
+    await call(0, "delete", path + "/members/" + b, 6).expect(409);
+    await call(1, "delete", path + "/leave", 6).expect(409);
+    await call(1, "post", path + "/settlements", 6, {
+      to: a,
+      amount: 101,
+      paymentMethod: "Other",
+    }).expect(400);
+    const payment = (
+      await call(1, "post", path + "/settlements", 6, {
+        to: a,
+        amount: 101,
+        paymentMethod: "UPI",
+      }).expect(200)
+    ).body;
+    expect((await alerts(0))[0].msg).toContain(
+      "b recorded a ₹1.01 repayment via UPI",
+    );
+    const confirm = "/settlements/" + payment.id + "/confirm";
+    await call(1, "post", confirm, 7).expect(403);
+    expect(
+      (await Promise.all([1, 2].map(() => call(0, "post", confirm, 7))))
+        .map((r) => r.status)
+        .sort(),
+    ).toEqual([200, 409]);
+    await call(0, "delete", cost, 8).expect(409);
+    expect((await call(0, "get", path + "/balances")).body.net[b]).toBe(0);
+    expect((await alerts(1))[0].msg).toContain(
+      "a confirmed a ₹1.01 repayment via UPI",
+    );
+    const list = (
+      await call(1, "post", path + "/checklists", 8, {
+        title: "Packing",
+      }).expect(200)
+    ).body;
+    const item = (
+      await call(1, "post", path + "/checklists/" + list.id + "/items", 9, {
+        title: "Passport",
+        who: "",
+      }).expect(200)
+    ).body;
+    await call(1, "patch", "/items/" + item.id, 10, { done: true }).expect(200);
+    expect(
+      (await alerts(0)).slice(0, 3).map((n: { msg: string }) => n.msg),
+    ).toEqual([
+      "Test · b completed checklist item “Passport”",
+      "Test · b added checklist item “Passport”",
+      "Test · b added checklist “Packing”",
+    ]);
+    expect(await alerts(1)).toHaveLength(2);
+    expect(await alerts(2)).toHaveLength(1);
+    await call(1, "delete", path + "/members/" + a, 11).expect(403);
+    await call(0, "delete", path + "/members/" + a, 11).expect(403);
+    await call(0, "delete", path + "/leave", 11).expect(403);
+    await call(0, "delete", path + "/members/" + b, 11).expect(200);
+    await call(1, "get", path).expect(403);
+    expect(await alerts(1)).toEqual([
+      expect.objectContaining({
+        msg: "Test · a removed you from the trip",
+        removedTripId: path.slice(7),
+      }),
+    ]);
+    expect(await alerts(2)).toHaveLength(1);
+    await call(2, "delete", path + "/leave", 12).expect(200);
+    await call(2, "get", path).expect(403);
+    expect((await alerts(0))[0].msg).toBe("Test · c left the trip");
+    expect(await alerts(2)).toEqual([]);
+    const again = (
+      await call(0, "post", path + "/invites", 13, {
+        email: users[1].email,
+        role: "Editor",
+      }).expect(200)
+    ).body;
+    await call(1, "post", "/invites/accept", 0, { id: again.id }).expect(200);
+    await call(1, "get", path).expect(200);
+    expect(await alerts(1)).toEqual([]);
+    const activity = {
+      date: "2027-01-01",
+      start: "09:00",
+      end: "10:00",
+      title: "Museum",
+      location: "",
+      notes: "",
+      cost: 0,
+    };
+    const stop = (
+      await call(0, "post", path + "/activities", 15, activity).expect(200)
+    ).body;
+    await call(0, "patch", "/activities/" + stop.id, 16, {
+      ...activity,
+      title: "Gallery",
+    }).expect(200);
+    await call(0, "delete", "/activities/" + stop.id, 17).expect(200);
+    expect((await alerts(1)).map((n: { msg: string }) => n.msg)).toEqual([
+      "Test · a deleted itinerary activity “Gallery”",
+      "Test · a updated itinerary activity “Gallery”",
+      "Test · a added itinerary activity “Museum”",
+    ]);
+    await call(0, "patch", path, 18, { archived: true }).expect(200);
+    await call(0, "patch", path, 19, fields).expect(409);
+    await call(0, "delete", path, 19).expect(200);
+    expect(await alerts(1)).toEqual([]);
+    await call(0, "get", path).expect(404);
+  }, 30000);
+});
