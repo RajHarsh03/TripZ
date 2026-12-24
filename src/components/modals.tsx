@@ -594,10 +594,6 @@ export function Modals() {
             "Check the suggested amount.",
           );
           ensure(
-            t.members.find((m) => m.id === id)?.role !== "Viewer",
-            "The recipient needs editor access.",
-          );
-          ensure(
             !t.payments.some(
               (x) =>
                 x.state === "Pending" && x.from === p.from && x.to === p.to,

@@ -21,7 +21,6 @@ async function writePoll(
       FROM trips t JOIN trip_members m ON m."tripId"=t.id
       WHERE t.id=${trip}::uuid AND t.status <> 'deleted'
         AND m."userId"=${user}::uuid AND m.status='active'
-        AND (m.role IN ('Owner','Editor') OR ${action === "patch"})
       FOR UPDATE OF t
     ), allowed AS (
       SELECT * FROM member WHERE status='active' AND version=${version}

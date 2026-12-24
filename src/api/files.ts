@@ -48,7 +48,7 @@ router.post("/trips/:trip/attachments/init", async (r, s) => {
    SELECT t.id,t.version,m.id AS actor FROM trips t
    JOIN trip_members m ON m."tripId"=t.id
    WHERE t.id=${tripId}::uuid AND t.status='active'
-   AND m."userId"=${s.locals.user.id}::uuid AND m.status='active' AND m.role IN ('Owner','Editor')
+   AND m."userId"=${s.locals.user.id}::uuid AND m.status='active'
    AND (EXISTS (SELECT FROM reservations b WHERE b.id=${reservationId}::uuid AND b."tripId"=t.id AND NOT b.deleted)
      OR EXISTS (SELECT FROM expenses e WHERE e.id=${expenseId}::uuid AND e."tripId"=t.id AND e.status<>'void' AND (m.role='Owner' OR e."authorId"=m.id)))
    FOR UPDATE OF t
@@ -131,7 +131,7 @@ export async function finalize(key: string, userId: string) {
   const f = await db.attachment.findFirstOrThrow({
     where: {
       id: key,
-      uploader: { userId, status: "active", role: { in: ["Editor", "Owner"] } },
+      uploader: { userId, status: "active" },
       trip: { status: "active" },
       status: { in: ["pending", "ready"] },
     },
@@ -149,7 +149,7 @@ export async function finalize(key: string, userId: string) {
  FROM locked t,trip_members m
  WHERE a.id=${key}::uuid AND a.status='pending' AND a."tripId"=t.id
  AND m.id=a."uploaderId" AND m."tripId"=t.id AND m."userId"=${userId}::uuid
- AND m.status='active' AND m.role IN ('Owner','Editor')
+ AND m.status='active'
  AND (EXISTS(SELECT FROM reservations b WHERE b.id=a."reservationId" AND b."tripId"=t.id AND NOT b.deleted)
  OR EXISTS(SELECT FROM expenses e WHERE e.id=a."expenseId" AND e."tripId"=t.id AND e.status<>'void' AND (m.role='Owner' OR e."authorId"=m.id)))
  RETURNING a.id,a."tripId",a."uploaderId"

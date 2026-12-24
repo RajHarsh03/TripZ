@@ -432,13 +432,13 @@ try {
   ).toHaveText("Viewer");
   await expect(p.locator(".toast")).toHaveCount(0);
   await account("Riya");
-  await see("Viewer access · Read only");
+  await see("Viewer access · Add entries and settle payments. Editing and deleting are off.");
   await tab("Polls");
   await see("Take the morning train?");
   await expect(
     p.getByRole("button", { name: /^(Edit|Delete) poll$/ }),
   ).toHaveCount(0);
-  await expect(p.getByRole("button", { name: "Create poll" })).toHaveCount(0);
+  await expect(p.getByRole("button", { name: "Create poll" })).toBeVisible();
   await click("Sunday");
   await see("1 vote · You voted Sunday");
   await click("Friday");
@@ -446,7 +446,8 @@ try {
   await p.reload();
   await see("1 vote · You voted Friday");
   await tab("Expenses");
-  await expect(p.getByText("Add expense")).toHaveCount(0);
+  await expect(p.getByText("Add expense")).toBeVisible();
+  await expect(p.getByRole("button", { name: /^(Edit|Delete) expense$/ })).toHaveCount(0);
   await tab("Settings");
   await click("Leave trip");
   await click("Cancel", modal);

@@ -23,10 +23,6 @@ const instructions = new Map<string, string>([
   ["Expense is locked or void", "This expense can no longer be changed."],
   ["Repayment already pending", "This payment is waiting for confirmation."],
   [
-    "Recipient needs editor access to confirm",
-    "The recipient needs editor access to confirm the payment.",
-  ],
-  [
     "Check split amounts and participants",
     "Check the amounts and people in the split.",
   ],
