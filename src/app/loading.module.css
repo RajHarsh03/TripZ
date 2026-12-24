@@ -31,6 +31,11 @@ body:has([data-tripz-pending]) .dashboard {
 .splash {
   animation: dismiss 180ms ease-out 2s forwards;
 }
+.splash[data-waiting] {
+  display: block;
+  opacity: 1 !important;
+  visibility: visible !important;
+}
 @keyframes dismiss {
   to {
     opacity: 0;

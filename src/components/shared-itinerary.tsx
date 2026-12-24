@@ -1,14 +1,14 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Flight from "../app/flight";
+import loading from "../app/loading.module.css";
 import {
   CalendarDays,
   Clock3,
   LockKeyhole,
   MapPin,
   Plane,
-  CircleCheck,
-  Route,
 } from "lucide-react";
 import { days, plus, range, type SharedTrip } from "../shared/model";
 
@@ -26,14 +26,14 @@ export default function SharedItinerary({
   >("loading");
   useEffect(() => {
     let controller: AbortController | undefined;
-    async function load() {
+    async function load(event?: Event) {
       controller?.abort();
       controller = new AbortController();
       const { signal } = controller;
       // The fragment stays out of navigation requests and referrers.
       const token = location.hash.slice(1);
       if (!/^[\w-]{43}$/.test(token)) return setResult("missing");
-      setResult("loading");
+      if (event?.type !== "focus") setResult("loading");
       try {
         const response = await fetch("/api/public-trip", {
           headers: { "X-Trip-Link": token },
@@ -64,6 +64,9 @@ export default function SharedItinerary({
 
   return (
     <div className="sharePage">
+      <div className={loading.splash} data-waiting={result === "loading" || undefined}>
+        <Flight message="Opening the itinerary" />
+      </div>
       <header>
         <div className="shell between">
           {children}
@@ -74,11 +77,9 @@ export default function SharedItinerary({
           )}
         </div>
       </header>
-      {typeof result === "string" ? (
+      {result === "loading" ? null : typeof result === "string" ? (
         <main className="shareState" role="status">
-          {result === "loading" ? (
-            "Loading itinerary…"
-          ) : result === "error" ? (
+          {result === "error" ? (
             <>
               <h1>Couldn’t load this trip</h1>
               <button className="btn primary" onClick={() => location.reload()}>
@@ -125,67 +126,45 @@ function PublicPlan({ trip }: { trip: SharedTrip }) {
       <section className="shareIntro">
         <div className="shell">
           <div>
+            <span className="sharePlace"><MapPin />{trip.place}</span>
             <h1>{trip.title}</h1>
             <div className="row wrap shareFacts">
-              <span>
-                <MapPin />
-                {trip.place}
-              </span>
-              <span>
-                <CalendarDays />
-                {range(trip)}
-              </span>
-              <span>
-                <Plane />
-                {length} {length === 1 ? "day" : "days"}
-              </span>
+              <span><CalendarDays />{range(trip)}</span>
+              <span><Clock3 />{trip.zone}</span>
             </div>
           </div>
           <div className="shareStats">
-            <h3>Trip at a glance</h3>
-            <div>
-              <CalendarDays />
-              Days<strong>{length}</strong>
-            </div>
-            <div>
-              <CircleCheck />
-              Activities<strong>{count}</strong>
-            </div>
-            <div>
-              <Route />
-              Days with plans<strong>{byDate.size}</strong>
-            </div>
+            <h2><Plane />Trip at a glance</h2>
+            <dl>
+              <div><dt>{length === 1 ? "Day" : "Days"}</dt><dd>{length}</dd></div>
+              <div><dt>{count === 1 ? "Activity" : "Activities"}</dt><dd>{count}</dd></div>
+              <div><dt>Days planned</dt><dd>{trip.days.filter(day => day.activities.length > 0).length}</dd></div>
+            </dl>
           </div>
         </div>
       </section>
-      <div className="shareStrip">
-        <div className="shell between wrap">
-          <span className="row">
-            <Clock3 />
-            Local time · {trip.zone}
-          </span>
-          <span className="row">
-            <LockKeyhole />
-            Read only
-          </span>
-        </div>
-      </div>
       <section className="shell sharePlan">
         <div className="between wrap">
           <h2>Full itinerary</h2>
-          <p>
-            {count} {count === 1 ? "activity" : "activities"} · {length}{" "}
-            {length === 1 ? "day" : "days"}
-          </p>
+          <span className="row shareReadOnly"><LockKeyhole />Read only</span>
         </div>
         <ol className="shareDays">
           {Array.from({ length: Math.min(length, limit) }, (_, i) => {
             const date = plus(trip.start, i);
             const stops = byDate.get(date) || [];
+            const bend = i % 3 === 1
+              ? "M25 0 C25 32 122 6 112 41 S175 63 175 100"
+              : "M25 0 C25 23 101 2 88 39 C72 83 175 51 175 100";
             return (
               <li key={date}>
-                <span className="dayMarker">{i + 1}</span>
-                <div>
+                {i + 1 < Math.min(length, limit) && (
+                  <svg className="dayRoad" width="200" viewBox="0 0 200 100" preserveAspectRatio="none" aria-hidden="true">
+                    <path d={bend} strokeWidth="16" />
+                    <path d={bend} strokeWidth="2" strokeDasharray="7 7" />
+                  </svg>
+                )}
+                <span className="dayMarker"><span>{i + 1}</span></span>
+                <div className="dayDetails">
                   <div className="row wrap">
                     <h3>
                       <time dateTime={date}>
@@ -205,10 +184,10 @@ function PublicPlan({ trip }: { trip: SharedTrip }) {
                         {stop.start} – {stop.end}
                       </span>
                       <div>
-                        <strong>{stop.title}</strong>
+                        <strong><MapPin className="stopPin" size={17} />{stop.title}</strong>
                         {stop.location && (
                           <p className="row">
-                            <MapPin size={15} />
+                            <MapPin className="mobileStopPin" size={15} />
                             {stop.location}
                           </p>
                         )}

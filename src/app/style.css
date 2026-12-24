@@ -1763,16 +1763,58 @@ label.picker {
 .sharePage a { text-decoration: none; color: var(--ink); }
 .sharePage .primary { background: var(--accent); }
 .sharePage .light { background: white; }
-.shareStrip { font-size: 14px; color: var(--muted); }
-.shareIntro .shell { display: grid; grid-template-columns: minmax(0,1fr) 260px; gap: 42px; align-items: center; padding: 56px 0; }
-.shareIntro h1 { margin: 0 0 24px; font-size: clamp(36px, 4.5vw, 60px); }
-.shareFacts span { display: inline-flex; align-items: center; gap: 8px; padding: 9px 14px; border-radius: 24px; border: 1px solid #cccac1; font-weight: 700; font-size: 14px; }
-.shareStats { border: 1.5px solid var(--ink); border-radius: 17px; box-shadow: 3px 4px var(--ink); background: #ffcfb5; padding: 23px; display:grid; gap: 14px; }
-.shareStats h3 { font-size: 18px; margin-bottom: 4px; }
-.shareStats > div { display: flex; align-items: center; gap: 10px; }
-.shareStats strong { margin-left: auto; }
-.shareStrip { padding: 16px 0; border-block: 1px solid var(--line); }
-.sharePlan { padding: 42px 0; }
+.shareIntro .shell {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) min(40%, 350px);
+  align-items: center;
+  gap: 32px;
+  padding: 42px 0;
+  border-bottom: 1px solid var(--line);
+}
+.sharePlace {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: #ffe6d7;
+  color: #843611;
+  border-radius: 20px;
+  padding: 6px 12px;
+  font-size: 14px;
+  font-weight: 700;
+}
+.shareIntro h1 { margin: 12px 0 16px; font-size: clamp(36px, 4vw, 54px); line-height: 1.08; }
+.shareIntro .shareFacts { gap: 10px 22px; }
+.shareFacts span, .shareReadOnly {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  color: var(--muted);
+}
+.shareFacts span:first-child { font-weight: 600; color: var(--ink); }
+.shareStats {
+  background: white;
+  border: 1.5px solid var(--ink);
+  border-radius: 16px;
+  overflow: hidden;
+  box-shadow: 3px 4px var(--ink);
+}
+.shareStats h2 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 17px;
+  letter-spacing: -.02em;
+  background: #ffcfb5;
+  padding: 13px 18px;
+  border-bottom: 1px dashed var(--ink);
+}
+.shareStats dl { display: grid; grid-template-columns: 1fr 1.15fr 1.4fr; margin: 18px 0; }
+.shareStats dl div { display: flex; flex-direction: column-reverse; gap: 3px; text-align: center; }
+.shareStats dl div + div { border-left: 1px solid var(--line); }
+.shareStats dt { font-size: 13px; color: var(--muted); }
+.shareStats dd { margin: 0; font: 700 28px/1.15 var(--display); }
+.sharePlan { padding: 32px 0; }
 .shareDays { list-style: none; padding: 0; margin: 30px 0 0; }
 .shareDays li { display: grid; grid-template-columns: 42px minmax(0,1fr); position: relative; gap: 20px; padding-bottom: 35px; }
 .shareDays li:not(:last-child)::before { content:""; position:absolute; top: 40px; bottom: 0; left: 20px; width: 2px; background: var(--line); }
@@ -1787,6 +1829,73 @@ label.picker {
 .shareStop { margin-top: 12px; padding: 16px 20px; background: white; border-radius: 13px; border: 1px solid var(--line); display: flex; gap: 20px; }
 .shareStop > span { color: #96451e; flex: none; font-variant-numeric: tabular-nums; }
 .shareStop p { margin-top: 5px; gap: 5px; }
+.dayRoad, .stopPin { display: none; }
+@media (min-width: 900px) {
+  .shareDays li {
+    grid-template-columns: minmax(0, 1fr) 32% minmax(0, 1fr);
+    gap: 0;
+    min-height: 186px;
+    align-items: start;
+    padding-bottom: 36px;
+  }
+  .shareDays li:last-child { min-height: 0; }
+  .shareDays li:not(:last-child)::before { content: none; }
+  .dayRoad {
+    display: block;
+    position: absolute;
+    top: 60px;
+    left: 34%;
+    width: 32%;
+    height: 100%;
+    pointer-events: none;
+  }
+  .dayRoad path { vector-effect: non-scaling-stroke; fill: none; stroke: #46443f; }
+  .dayRoad path + path { stroke: #fff8df; }
+  .shareDays li:nth-child(even) .dayRoad { transform: scaleX(-1); }
+  .shareDays .dayMarker {
+    position: absolute;
+    top: 7px;
+    left: calc(38% - 22px);
+    width: 44px;
+    height: 44px;
+    border-radius: 50% 50% 50% 0;
+    transform: rotate(-45deg);
+    box-shadow: -1px 3px var(--ink);
+    font: 700 18px var(--display);
+    border-width: 2px;
+  }
+  .dayMarker > span { transform: rotate(45deg); }
+  .shareDays li:nth-child(even) .dayMarker { left: calc(62% - 22px); }
+  .dayDetails {
+    grid-column: 1;
+    padding: 20px;
+    background: white;
+    border-radius: 16px;
+    border: 1px solid #d3d0c8;
+    box-shadow: 0 3px 0 #2520170a;
+  }
+  .shareDays li:nth-child(even) .dayDetails { grid-column: 3; }
+  .dayDetails > .row { justify-content: space-between; }
+  .dayDetails small { background: #fff0e6; color: #853c16; border: none; font-weight: 600; }
+  .shareDays .dayDetails > p { font-size: 14px; font-style: normal; }
+  .dayDetails .shareStop {
+    border: none;
+    border-top: 1px solid var(--line);
+    border-radius: 0;
+    padding: 14px 0 0;
+    flex-direction: column;
+    gap: 6px;
+    font-size: 14px;
+  }
+  .shareStop > div { min-width: 0; }
+  .shareStop strong { display: flex; gap: 6px; align-items: baseline; }
+  .shareStop .stopPin { display: block; flex: none; color: #c44c16; align-self: flex-start; margin-top: 2px; }
+  .shareStop .mobileStopPin { display: none; }
+  .shareStop p { padding-left: 23px; }
+  .shareStop > span { font-weight: 600; }
+  .shareStop p svg { flex: none; }
+  .sharePlan > button { display: block; margin: 0 auto; }
+}
 .sharePrivacy { display: flex; align-items: flex-start; gap: 16px; margin-bottom: 0; }
 .sharePrivacy .lockTile { width: 40px; height: 40px; border-radius: 10px; flex: none; }
 .sharePrivacy h3 { margin: 0 0 6px; font-size: 17px; }
@@ -1794,20 +1903,35 @@ label.picker {
 .shareCTA { padding-bottom: 0; }
 .shareCTA > svg { color:#e5662c; }
 .shareCTA > div, .shareState > div { justify-content:center; margin-top: 9px; gap: 14px; }
+.shareCTA .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 46px;
+  gap: 8px;
+}
+.shareCTA .btn.light { gap: 4px; }
+@media (max-width: 480px) {
+  .shareCTA > div {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    width: min(100%, 300px);
+    gap: 12px;
+  }
+}
 .shareState { min-height: calc(95dvh - 74px); gap: 22px; }
 .shareState p, .shareCTA p { max-width: 440px; font-size: 16px; }
 .shareState .lockTile { width: 72px; height: 72px; border-radius: 18px; margin-bottom: 10px; }
 @media(max-width: 720px) {
   .sharePage > header .shell { height: 65px; flex-wrap: nowrap; padding: 0; }
   .shareIntro .shell { grid-template-columns: 1fr; gap: 24px; padding: 30px 0; }
-  .shareStats { padding: 16px; gap: 10px; }
-  .shareFacts span { font-size: 13px; padding: 7px 10px; }
+  .shareStats dt, .shareReadOnly { font-size: 12px; }
+  .shareFacts span { font-size: 13px; }
   .shareDays li { gap: 13px; grid-template-columns: 34px minmax(0,1fr); }
   .dayMarker { height: 34px; }
   .shareDays li:not(:last-child)::before { left:16px; top:34px; }
   .shareStop { flex-direction: column; gap: 5px; padding: 12px; }
   .sharePlan { padding: 28px 0; }
-  .shareStrip { font-size:13px; }
 }
 
 .choiceTrigger {
