@@ -711,12 +711,7 @@ function TripApp(session: Session) {
             />
           )}
         </main>
-        <Footer
-          onTrips={() => {
-            go();
-            window.scrollTo(0, 0);
-          }}
-        >
+        <Footer workspace>
           <Brand />
         </Footer>
       </div>

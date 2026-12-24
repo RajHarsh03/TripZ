@@ -6,22 +6,22 @@ import styles from "@/app/landing.module.css";
 
 export default function Footer({
   children,
-  onTrips,
+  workspace,
   shared,
 }: {
   children: ReactNode;
   shared?: boolean;
-  onTrips?: () => void;
+  workspace?: boolean;
 }) {
   return (
     <footer
       className={
-        onTrips
+        workspace
           ? "shell " + styles.footer + " " + styles.workspaceFooter
           : styles.footer
       }
     >
-      {onTrips || shared ? (
+      {workspace || shared ? (
         <button
           aria-label="TripZ, back to top"
           onClick={() => window.scrollTo(0, 0)}
@@ -34,11 +34,7 @@ export default function Footer({
         </a>
       )}
       <nav aria-label="Footer">
-        {onTrips ? (
-          <button onClick={onTrips}>My trips</button>
-        ) : (
-          <a href={shared ? "/#features" : "#features"}>Features</a>
-        )}
+        {!workspace && !shared && <a href="#features">Features</a>}
         <button popoverTarget="privacy">Privacy</button>
         <button popoverTarget="terms">Terms</button>
       </nav>
