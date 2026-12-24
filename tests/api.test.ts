@@ -242,7 +242,8 @@ describe.runIf(
       const visible = (await call(n, "get", path).expect(200)).body;
       expect(visible.expenses[0].title).toBe("Meal");
       expect(visible.payments[0].id).toBe(payment.id);
-      expect(visible.summary.suggestions).toEqual([{ from: b, to: a, amount: 101 }]);
+      expect(visible.summary.suggestions).toEqual([]);
+      expect(visible.summary.net[b]).toBe(-101);
     }
     await call(1, "post", confirm, 7).expect(403);
     expect(
@@ -410,5 +411,30 @@ describe.runIf(
     const ownerTrip = (await call(0, "get", tasks).expect(200)).body;
     expect(ownerTrip.expenses).toHaveLength(2);
     expect(ownerTrip.payments).toHaveLength(1);
+
+    // Owner owes editor ₹50, viewer owes owner ₹30. Pay the editor directly.
+    await call(0, "patch", "/expenses/" + editorTrip.expenses[0].id, 15, {
+      ...bill, payer: editorId, amount: 5000, weights: { [ownerId]: 5000 },
+    }).expect(200);
+    await call(0, "post", tasks + "/expenses", 16, {
+      ...bill, title: "Ride", amount: 3000, weights: { [viewer]: 3000 },
+    }).expect(200);
+    const balances = async (n: number) =>
+      (await call(n, "get", tasks + "/balances").expect(200)).body;
+    const direct = { from: viewer, to: editorId, amount: 3000 };
+    const remainder = { from: ownerId, to: editorId, amount: 2000 };
+    expect((await balances(0)).suggestions).toEqual([direct, remainder]);
+    expect((await balances(2)).suggestions).toEqual([direct]);
+    const first = await call(2, "post", tasks + "/settlements", 17, {
+      ...record, to: editorId, amount: 3000,
+    }).expect(200);
+    expect((await balances(0)).suggestions).toEqual([remainder]);
+    const second = await call(0, "post", tasks + "/settlements", 18, {
+      to: editorId, amount: 2000, paymentMethod: "Cash",
+    }).expect(200);
+    await call(1, "post", "/settlements/" + first.body.id + "/confirm", 19).expect(200);
+    await call(1, "post", "/settlements/" + second.body.id + "/confirm", 20).expect(200);
+    expect((await balances(0)).net).toEqual({ [ownerId]: 0, [editorId]: 0, [viewer]: 0 });
+    expect((await balances(2)).suggestions).toEqual([]);
   }, 30000);
 });

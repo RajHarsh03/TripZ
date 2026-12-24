@@ -58,6 +58,9 @@ test("only confirmed transfers affect debt", () => {
     state: "Pending",
   });
   expect(totals(t).net).toEqual({ a: 10000, b: -10000 });
+  expect(totals(t).suggestions).toEqual([{ from: "b", to: "a", amount: 4000 }]);
+  t.payments[0].state = "Rejected";
+  expect(totals(t).suggestions).toEqual([{ from: "b", to: "a", amount: 10000 }]);
   t.payments[0].state = "Confirmed";
   expect(totals(t).net).toEqual({ a: 4000, b: -4000 });
   expect(totals(t).spent).toBe(10000);

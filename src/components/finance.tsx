@@ -182,9 +182,16 @@ export function Finance() {
             </div>
             <Heading title="Suggested repayments" />
             <p>
-              Record a transfer after paying. Only the recipient can confirm it.
+              TripZ offsets what each person owes against what they’re owed.
+              You may pay someone directly even if you didn’t share a bill.
             </p>
-            {!suggestions.length && <Empty>{owner ? "Everyone is settled up." : "You’re settled up."}</Empty>}
+            {!suggestions.length && (
+              <Empty>
+                {t.payments.some((p) => p.state === "Pending")
+                  ? "Waiting for payment confirmation."
+                  : owner ? "Everyone is settled up." : "You’re settled up."}
+              </Empty>
+            )}
             {suggestions.map((x) => (
               <div className="panel between wrap repaymentCard" key={x.from + x.to}>
                 <span>

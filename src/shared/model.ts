@@ -226,9 +226,16 @@ export function totals(t: Pick<Trip, "members" | "payments" | "expenses">) {
       net[p.from] += p.amount;
       net[p.to] -= p.amount;
     }
+  // Reserve pending transfers for matching without settling either balance.
+  const available = { ...net };
+  for (const p of t.payments) {
+    if (p.state !== "Pending") continue;
+    available[p.from] += p.amount;
+    available[p.to] -= p.amount;
+  }
   const group = (sign: number) =>
-    Object.keys(net)
-      .map((id) => ({ id, n: net[id] * sign }))
+    Object.keys(available)
+      .map((id) => ({ id, n: available[id] * sign }))
       .filter((x) => x.n > 0)
       .sort((a, b) => b.n - a.n);
   const credits = group(1),
