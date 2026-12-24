@@ -64,7 +64,7 @@ export default function Access({ signup = false }: { signup?: boolean }) {
               appearance={appearance}
               fallback={
                 <div className={styles.wait}>
-                  <span role="status">Loading…</span>
+                  <span role="status">{signup ? "Preparing sign-up…" : "Preparing sign-in…"}</span>
                 </div>
               }
             />

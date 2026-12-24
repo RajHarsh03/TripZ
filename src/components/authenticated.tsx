@@ -15,7 +15,7 @@ export default function Authenticated() {
     <Page
       key={userId}
       getToken={getToken}
-      signOut={() => signOut({ redirectUrl: "/" })}
+      signOut={() => signOut({ redirectUrl: "/#signed-out" })}
     />
   );
 }

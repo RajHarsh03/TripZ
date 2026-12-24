@@ -17,7 +17,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
           <ClerkProvider
             signInUrl="/sign-in"
             signUpUrl="/sign-up"
-            afterSignOutUrl="/"
+            afterSignOutUrl="/#signed-out"
             signInForceRedirectUrl="/dashboard"
             signUpForceRedirectUrl="/dashboard"
           >

@@ -1,6 +1,7 @@
 "use client";
 import Footer from "./footer";
 import Brand from "./brand";
+import Flight from "@/app/flight";
 import Loading from "@/app/loading";
 import {
   QueryClient,
@@ -544,6 +545,12 @@ function TripApp(session: Session) {
       }}
     >
       <div className="workspacePage">
+        {mutation.isPending && mutation.variables?.path === "/trips" &&
+          mutation.variables.method === "POST" && (
+            <div className="fixed inset-0 z-[9999]">
+              <Flight message="Creating your trip" />
+            </div>
+          )}
         <header>
           <div className="shell">
             <button onClick={() => go()}>
@@ -967,6 +974,7 @@ function TripForm() {
     <Dialog
       title={editing ? "Edit trip" : "New trip"}
       label={editing ? "Save changes" : "Create trip"}
+      busyLabel={editing ? "Updating your trip…" : "Creating your trip…"}
       close={close}
       submit={(values) => {
         const result = tripFields.safeParse({ ...values, pic });

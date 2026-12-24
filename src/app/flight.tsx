@@ -1,13 +1,13 @@
-import { useId } from "react";
+import { type ReactNode, useId } from "react";
 import { Wordmark } from "@/components/brand";
 import styles from "./loading.module.css";
 
 const route = "M 30 137 C 90 145 87 58 143 82 S 200 69 242 36";
 
-export default function Flight() {
+export default function Flight({ message }: { message: ReactNode }) {
   const trail = useId();
   return (
-    <main className={styles.stage} role="status">
+    <div className={styles.stage} role="status">
       <svg
         className={styles.flight}
         width="336"
@@ -39,9 +39,9 @@ export default function Flight() {
       </svg>
       <span className={styles.name}><Wordmark /></span>
       <span className={styles.label}>
-        Getting ready
+        {message}
         <span className={styles.dots} aria-hidden="true"><i /><i /><i /></span>
       </span>
-    </main>
+    </div>
   );
 }

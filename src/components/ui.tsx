@@ -75,12 +75,14 @@ export function Dialog({
   close,
   submit,
   label = "Save changes",
+  busyLabel = "Saving…",
 }: {
   title: string;
   children: ReactNode;
   close: () => void;
   submit?: (d: Fields, form: HTMLFormElement) => void | Promise<void>;
   label?: string;
+  busyLabel?: string;
 }) {
   const [err, set] = useState(""),
     [busy, wait] = useState(false);
@@ -137,7 +139,7 @@ export function Dialog({
                       : "primary"
                   }
                 >
-                  {busy ? "Saving…" : label}
+                  {busy ? busyLabel : label}
                 </Button>
               </footer>
             )}

@@ -37,6 +37,10 @@ body:has([data-tripz-pending]) .dashboard {
     visibility: hidden;
   }
 }
+.farewell:not(:target),
+.farewell:target + span {
+  display: none;
+}
 .label {
   display: flex;
   align-items: center;

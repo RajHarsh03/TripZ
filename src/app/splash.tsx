@@ -11,17 +11,31 @@ export default function Splash() {
   if (section === "dashboard")
     return (
       <div className={styles.dashboard}>
-        <Flight />
+        <Flight message="Gathering your plans" />
       </div>
     );
-  const access = section === "sign-in" || section === "sign-up";
+  const message =
+    section === "sign-in" ? "Welcome back" :
+    section === "sign-up" ? "Your journey starts here" :
+    section === "share" ? "Opening the itinerary" :
+    path === "/" ? (
+      <span>
+        <span id="signed-out" className={styles.farewell}>See you soon</span>
+        <span>Ready for takeoff</span>
+      </span>
+    ) : "Getting ready";
   return (
     <div
-      key={access ? section : "app"}
+      key={section}
       className={styles.splash}
       aria-hidden="true"
+      onAnimationEnd={(event) => {
+        if (event.target === event.currentTarget && path === "/" && location.hash === "#signed-out") {
+          history.replaceState(history.state, "", location.pathname + location.search);
+        }
+      }}
     >
-      <Flight />
+      <Flight message={message} />
     </div>
   );
 }
