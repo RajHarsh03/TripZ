@@ -1,0 +1,14 @@
+node_modules
+.next
+out
+*.log
+.review
+.env*
+test-results
+*.tsbuildinfo
+!.env.example
+.test-db*
+playwright-report
+/next-env.d.ts
+/AGENTS.md
+/docs
