@@ -7,7 +7,11 @@ const env = settings();
 const identities = new Map<string, string>();
 const resolving = new Map<string, Promise<import("@prisma/client").User>>();
 async function syncProfile(userId: string) {
-  const profile = await clerkClient.users.getUser(userId).catch(() => null);
+  // Overlap the database connection with Clerk verification on cold starts.
+  const [profile, existing] = await Promise.all([
+    clerkClient.users.getUser(userId).catch(() => null),
+    db.user.findUnique({ where: { clerkId: userId } }),
+  ]);
   if (!profile) throw new HttpError(503, "Identity service unavailable");
   const primary = profile.primaryEmailAddress;
   if (primary?.verification?.status !== "verified")
@@ -16,11 +20,14 @@ async function syncProfile(userId: string) {
     email: primary.emailAddress.toLowerCase(),
     name: profile.fullName || primary.emailAddress.split("@")[0],
   };
-  const user = await db.user.upsert({
-    where: { clerkId: userId },
-    create: { clerkId: userId, ...data },
-    update: data,
-  });
+  const user =
+    existing && existing.email === data.email && existing.name === data.name
+      ? existing
+      : await db.user.upsert({
+          where: { clerkId: userId },
+          create: { clerkId: userId, ...data },
+          update: data,
+        });
 
   if (!identities.has(userId)) {
     identities.set(userId, user.id);

@@ -325,8 +325,22 @@ function TripApp(session: Session) {
       </main>
     );
   }
-  if (!account.data || !trips.data || (tripId && !current.data))
-    return <Loading />;
+  if (!account.data || !trips.data || (tripId && !current.data)) {
+    if (tripId) return <Loading />;
+    return (
+      <div className="workspacePage">
+        <header>
+          <div className="shell"><Brand /></div>
+        </header>
+        <main className="shell" aria-busy="true">
+          <div className="between mainTitle"><h1>My trips</h1></div>
+          <div className="tripPlaceholder" role="status">
+            <span className="sr-only">Loading your trips…</span>
+          </div>
+        </main>
+      </div>
+    );
+  }
   const t = current.data!;
   const member = t?.members.find((a) => a.id === t.myMemberId);
   const user = member || account.data;

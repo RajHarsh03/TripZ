@@ -51,6 +51,18 @@ p.on("response", (r) => {
 p.on("pageerror", (e) => console.log("page error", e.message));
 try {
   const tripsUrl = "**/api/trips?*";
+  const pendingTrips = Promise.withResolvers();
+  await p.route(tripsUrl, async (route) => {
+    await pendingTrips.promise;
+    await route.continue();
+  });
+  await p.goto(harness.url("Arjun"));
+  await expect(p.getByRole("heading", { name: "My trips" })).toBeVisible();
+  await expect(p.locator(".tripPlaceholder")).toBeVisible();
+  await expect(p.locator("body")).not.toContainText("No trips yet");
+  pendingTrips.resolve();
+  await see("No trips yet");
+  await p.unroute(tripsUrl);
   await p.route(tripsUrl, (route) =>
     route.fulfill({
       status: 502,

@@ -34,7 +34,13 @@ router.get("/trips", async (r, s) => {
     },
     orderBy: [{ created: "desc" }, { id: "asc" }],
     include: {
-      memberships: { where: { status: "active" }, include: { user: true } },
+      memberships: {
+        where: { status: "active" },
+        select: {
+          id: true, userId: true, role: true,
+          user: { select: { name: true, email: true } },
+        },
+      },
     },
   });
   s.json(
