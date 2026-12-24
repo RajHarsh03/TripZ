@@ -3,7 +3,7 @@ import * as D from "@radix-ui/react-dialog";
 import { userMessage } from "@/shared/user-error";
 import * as M from "@radix-ui/react-dropdown-menu";
 import { cva } from "class-variance-authority";
-import { type ComponentProps, type ReactNode, useState } from "react";
+import { type ComponentProps, type ReactNode, useRef, useState } from "react";
 import { Check, ChevronDown, X, Trash2, BriefcaseBusiness } from "lucide-react";
 import { type Person, type Trip } from "@/shared/model";
 const variants = cva("btn inline-flex items-center justify-center gap-2", {
@@ -168,12 +168,30 @@ type DropdownProps = {
 };
 const emptyChoice = "__tripz_empty__";
 export function Dropdown({ label, options, value, onPick }: DropdownProps) {
+  const [open, setOpen] = useState(false);
+  const wasOpen = useRef(false);
   return (
     <S.Root
+      open={open}
+      onOpenChange={setOpen}
       value={value || emptyChoice}
       onValueChange={(v) => onPick(v === emptyChoice ? "" : v)}
     >
-      <S.Trigger className="choiceTrigger" aria-label={label}>
+      <S.Trigger
+        className="choiceTrigger"
+        aria-label={label}
+        style={open ? { pointerEvents: "auto" } : undefined}
+        onPointerDown={() => {
+          // Radix opens on mouse down but waits for click on touch.
+          wasOpen.current = open;
+        }}
+        onClick={(event) => {
+          if (wasOpen.current && event.detail > 0) {
+            event.preventDefault();
+            setOpen(false);
+          }
+        }}
+      >
         <S.Value />
         <S.Icon asChild>
           <ChevronDown size={16} />
