@@ -173,7 +173,7 @@ export function Finance() {
                   </span>
                   <strong className={net[m.id] < 0 ? "warning" : "good"}>
                     {net[m.id] === 0
-                      ? "Settled"
+                      ? suggestions.some((p) => p.from === m.id || p.to === m.id) ? "Net zero" : "Settled"
                       : (net[m.id] > 0 ? "Gets back " : "Owes ") +
                         money(Math.abs(net[m.id]))}
                   </strong>
@@ -182,8 +182,9 @@ export function Finance() {
             </div>
             <Heading title="Suggested repayments" />
             <p>
-              TripZ offsets what each person owes against what they’re owed.
-              You may pay someone directly even if you didn’t share a bill.
+              {t.autoManagePayments
+                ? "Group adjustments are on. You may repay someone you didn’t share a bill with."
+                : "Repay the person who paid your share. Only the recipient can confirm payment."}
             </p>
             {!suggestions.length && (
               <Empty>

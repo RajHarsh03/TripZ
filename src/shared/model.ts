@@ -105,10 +105,12 @@ type Expense = {
   method: string;
   weights: Shares;
   shares: Shares;
+  grouped?: boolean;
   locked?: boolean;
   void?: boolean;
 };
 type Transfer = {
+  grouped?: boolean;
   paymentMethod?: string | null;
   id: string;
   from: string;
@@ -117,6 +119,7 @@ type Transfer = {
   state: string;
 };
 export type Trip = {
+  autoManagePayments?: boolean;
   shareToken?: string;
   version?: number;
   myMemberId?: string;
@@ -197,7 +200,40 @@ export function allocate(amount: number, method: string, weights: Shares) {
     rows.map(({ i, n }, j) => [i, n + Number(j < left)]),
   ) as Shares;
 }
-export function totals(t: Pick<Trip, "members" | "payments" | "expenses">) {
+type Ledger = Pick<Trip, "members" | "payments" | "expenses" | "autoManagePayments">;
+type Debt = Pick<Transfer, "from" | "to" | "amount">;
+
+// Keep each pair independent, including when someone both owes and is owed.
+function directDebts(t: Ledger) {
+  const pairs = new Map<string, Debt>();
+  function add(from: string, to: string, amount: number) {
+    if (!amount || from === to) return;
+    const key = JSON.stringify(from < to ? [from, to] : [to, from]);
+    const prior = pairs.get(key);
+    const due = amount + (prior ? prior.from === from ? prior.amount : -prior.amount : 0);
+    if (!due) pairs.delete(key);
+    else pairs.set(key, due > 0 ? { from, to, amount: due } : { from: to, to: from, amount: -due });
+  }
+  // Preserve the locked group balance after switching back to direct mode.
+  const grouped: Shares = {};
+  function offset(from: string, to: string, amount: number) {
+    grouped[from] = (grouped[from] ?? 0) - amount;
+    grouped[to] = (grouped[to] ?? 0) + amount;
+  }
+  for (const x of t.expenses) {
+    if (x.void) continue;
+    for (const [id, value] of Object.entries(x.shares))
+      (x.grouped ? offset : add)(id, x.payer, value);
+  }
+  for (const p of t.payments) {
+    if (p.state !== "Confirmed" && p.state !== "Pending") continue;
+    (p.grouped ? offset : add)(p.to, p.from, p.amount);
+  }
+  for (const p of groupDebts(grouped)) add(p.from, p.to, p.amount);
+  return Array.from(pairs.values());
+}
+
+export function totals(t: Ledger) {
   const zero = (): Shares =>
     Object.fromEntries(t.members.map((m) => [m.id, 0]));
   const paid = zero(),
@@ -233,13 +269,18 @@ export function totals(t: Pick<Trip, "members" | "payments" | "expenses">) {
     available[p.from] += p.amount;
     available[p.to] -= p.amount;
   }
+  const suggestions = t.autoManagePayments ? groupDebts(available) : directDebts(t);
+  return { spent, paid, owed, net, byDay, byCategory, suggestions };
+}
+
+function groupDebts(available: Shares) {
   const group = (sign: number) =>
     Object.keys(available)
       .map((id) => ({ id, n: available[id] * sign }))
       .filter((x) => x.n > 0)
       .sort((a, b) => b.n - a.n);
   const credits = group(1),
-    suggestions: Omit<Transfer, "id" | "state">[] = [];
+    suggestions: Debt[] = [];
   let j = 0;
   for (const d of group(-1))
     while (d.n > 0) {
@@ -250,5 +291,5 @@ export function totals(t: Pick<Trip, "members" | "payments" | "expenses">) {
       d.n -= amount;
       if (!c.n) j++;
     }
-  return { spent, paid, owed, net, byDay, byCategory, suggestions };
+  return suggestions;
 }

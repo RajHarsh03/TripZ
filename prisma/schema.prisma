@@ -21,6 +21,9 @@ model User {
 }
 
 model Trip {
+  autoManagePayments Boolean @default(false)
+  groupedExpenseIds String[] @default([]) @db.Uuid
+  groupedPaymentIds String[] @default([]) @db.Uuid
   publicLink   PublicLink?
   polls        Poll[]
   id           String        @id @default(uuid()) @db.Uuid

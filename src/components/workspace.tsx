@@ -825,6 +825,7 @@ function Preferences() {
           </Button>
         </div>
       )}
+      {owner && edit && <PaymentSettings />}
       {owner && edit && <PublicAccess />}
       {owner && (
         <div className="panel tripActions">
@@ -856,6 +857,44 @@ function Preferences() {
     </>
   );
 }
+function PaymentSettings() {
+  const { t, change } = useApp();
+  const [busy, setBusy] = useState(false);
+  const pending = t.payments.some((p) => p.state === "Pending");
+  const enabled = !!t.autoManagePayments;
+  async function toggle() {
+    setBusy(true);
+    try {
+      await change(
+        enabled ? "Direct repayments enabled" : "Automatic adjustments enabled",
+        "/trips/" + t.id,
+        { autoManagePayments: !enabled },
+        "PATCH",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <section className="panel publicAccess">
+      <h3>Repayments</h3>
+      <div className="between">
+        <div>
+          <strong>Auto manage payments</strong>
+          <p id="paymentDetails">
+            Offset debts across the group to reduce transfers. When off, members
+            repay the person who paid each bill. TripZ never moves money.
+            {pending && " Resolve pending payments to change this setting."}
+          </p>
+        </div>
+        <button type="button" className="shareSwitch" role="switch"
+          aria-label="Auto manage payments" aria-describedby="paymentDetails"
+          aria-checked={enabled} disabled={busy || pending} onClick={toggle} />
+      </div>
+    </section>
+  );
+}
+
 function PublicAccess() {
   const { t, change, toast } = useApp();
   const [busy, setBusy] = useState(false);

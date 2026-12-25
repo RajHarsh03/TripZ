@@ -2,7 +2,7 @@ import { z } from "zod";
 import { route, member } from "./access";
 import { ledger } from "./read";
 import { id, title, minor, requireThat, HttpError, type Tx } from "./core";
-import { allocate, categories } from "../shared/model";
+import { allocate, categories, totals } from "../shared/model";
 const expense = z.strictObject({
   title,
   amount: minor.positive(),
@@ -22,8 +22,18 @@ async function checkOwner(tx: Tx, key: string, actor: string) {
   requireThat(e.status === "active", 409, "Expense is locked or void");
   return e.title;
 }
+function directLimit(data: Awaited<ReturnType<typeof ledger>>) {
+  const { suggestions } = totals({
+    ...data, payments: data.payments.filter((p) => p.state !== "Pending"),
+  });
+  return (from: string, to: string) =>
+    suggestions.find((p) => p.from === from && p.to === to)?.amount ?? 0;
+}
+
 async function reconcile(tx: Tx, tripId: string) {
-  const { summary, payments } = await ledger(tx, tripId);
+  const data = await ledger(tx, tripId);
+  const { summary, payments } = data;
+  const limit = data.autoManagePayments ? null : directLimit(data);
   requireThat(
     Number.isSafeInteger(summary.spent),
     400,
@@ -32,7 +42,7 @@ async function reconcile(tx: Tx, tripId: string) {
   const net = { ...summary.net };
   for (const p of payments.reverse()) {
     if (p.state !== "Pending") continue;
-    if (net[p.from] > -p.amount || net[p.to] < p.amount)
+    if (limit ? limit(p.from, p.to) < p.amount : net[p.from] > -p.amount || net[p.to] < p.amount)
       await tx.settlement.update({
         where: { id: p.id },
         data: { state: "Canceled" },
@@ -120,18 +130,15 @@ route("post", "/trips/:trip/settlements", async ({ tx, actor, trip, body }) => {
     "Recipient needs editor access to confirm",
   );
   const { summary, payments } = await ledger(tx, tripId);
-  const net = { ...summary.net };
   for (const p of payments.filter((p) => p.state === "Pending")) {
     requireThat(
       p.from !== from || p.to !== to,
       409,
       "Repayment already pending",
     );
-    net[p.from] += p.amount;
-    net[p.to] -= p.amount;
   }
   requireThat(
-    net[from] <= -amount && net[to] >= amount,
+    summary.suggestions.some((p) => p.from === from && p.to === to && p.amount >= amount),
     409,
     "Check outstanding balances",
   );
@@ -162,13 +169,27 @@ for (const action of ["confirm", "reject", "cancel"]) {
       );
       requireThat(p.state === "Pending", 409, "Already resolved");
       if (action === "confirm") {
-        const { net } = (await ledger(tx, trip.id)).summary;
+        const data = await ledger(tx, trip.id);
+        const { net } = data.summary;
         requireThat(
-          net[p.senderId] <= -Number(p.amount) &&
-            net[p.recipientId] >= Number(p.amount),
+          data.autoManagePayments
+            ? net[p.senderId] <= -Number(p.amount) && net[p.recipientId] >= Number(p.amount)
+            : directLimit(data)(p.senderId, p.recipientId) >= Number(p.amount),
           409,
           "Balance changed",
         );
+        if (data.autoManagePayments) {
+          // Freeze the adjusted ledger so later direct expenses stay independent.
+          await tx.trip.update({
+            where: { id: trip.id },
+            data: {
+              groupedExpenseIds: data.expenses.filter((x) => !x.void).map((x) => x.id),
+              groupedPaymentIds: data.payments
+                .filter((x) => x.state === "Confirmed" || x.id === p.id)
+                .map((x) => x.id),
+            },
+          });
+        }
         await tx.expense.updateMany({
           where: { tripId: trip.id, status: "active" },
           data: { status: "locked", version: { increment: 1 } },

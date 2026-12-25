@@ -423,34 +423,43 @@ describe.runIf(
       (await call(n, "get", tasks + "/balances").expect(200)).body;
     const direct = { from: viewer, to: editorId, amount: 3000 };
     const remainder = { from: ownerId, to: editorId, amount: 2000 };
+    expect(ownerTrip.autoManagePayments).toBe(false);
+    expect((await balances(2)).suggestions).toEqual([{ from: viewer, to: ownerId, amount: 3000 }]);
+    expect((await balances(1)).suggestions).toEqual([{ from: ownerId, to: editorId, amount: 5000 }]);
+    await call(2, "post", tasks + "/settlements", 17, {
+      ...record, to: editorId, amount: 3000,
+    }).expect(409);
+    await call(1, "patch", tasks, 17, { autoManagePayments: true }).expect(403);
+    await call(0, "patch", tasks, 17, { autoManagePayments: true }).expect(200);
     expect((await balances(0)).suggestions).toEqual([direct, remainder]);
     expect((await balances(2)).suggestions).toEqual([direct]);
-    const first = await call(2, "post", tasks + "/settlements", 17, {
+    const first = await call(2, "post", tasks + "/settlements", 18, {
       ...record, to: editorId, amount: 3000,
     }).expect(200);
+    await call(0, "patch", tasks, 19, { autoManagePayments: false }).expect(409);
     for (const n of [0, 1])
       expect((await alerts(n))[0].msg).toContain("c recorded a ₹30 repayment via UPI");
     expect((await balances(0)).suggestions).toEqual([remainder]);
-    const second = await call(0, "post", tasks + "/settlements", 18, {
+    const second = await call(0, "post", tasks + "/settlements", 19, {
       to: editorId, amount: 2000, paymentMethod: "Cash",
     }).expect(200);
-    await call(1, "post", "/settlements/" + first.body.id + "/confirm", 19).expect(200);
+    await call(1, "post", "/settlements/" + first.body.id + "/confirm", 20).expect(200);
     expect((await alerts(0))[0].msg).toContain("b confirmed a ₹30 repayment via UPI");
     expect(JSON.stringify(await alerts(2))).not.toContain("₹20 repayment via Cash");
-    await call(1, "post", "/settlements/" + second.body.id + "/confirm", 20).expect(200);
+    await call(1, "post", "/settlements/" + second.body.id + "/confirm", 21).expect(200);
     expect((await balances(0)).net).toEqual({ [ownerId]: 0, [editorId]: 0, [viewer]: 0 });
     expect((await balances(2)).suggestions).toEqual([]);
     const addTask = tasks + "/checklists/" + packing.body.id + "/items";
-    const targeted = await call(1, "post", addTask, 21, {
+    const targeted = await call(1, "post", addTask, 22, {
       title: "Camera", who: viewer,
     }).expect(200);
     expect((await checklistAlerts(2))[0]).toContain("b added checklist item “Camera”");
-    await call(2, "patch", "/items/" + targeted.body.id, 22, { done: true }).expect(200);
+    await call(2, "patch", "/items/" + targeted.body.id, 23, { done: true }).expect(200);
     for (const n of [0, 1])
       expect((await checklistAlerts(n))[0]).toContain("c completed checklist item “Camera”");
-    await call(1, "post", addTask, 23, { title: "Keys", who: ownerId }).expect(200);
+    await call(1, "post", addTask, 24, { title: "Keys", who: ownerId }).expect(200);
     expect((await checklistAlerts(2)).join()).not.toContain("Keys");
-    const bus = await call(1, "post", tasks + "/expenses", 24, {
+    const bus = await call(1, "post", tasks + "/expenses", 25, {
       ...bill, payer: editorId, title: "Bus",
     }).expect(200);
     expect((await alerts(2))[0].msg).toContain("b added expense “Bus”");
@@ -462,14 +471,17 @@ describe.runIf(
       },
     });
     expect(await alerts(2)).toContainEqual(expect.objectContaining({ id: legacy.id }));
-    await call(1, "post", tasks + "/expenses", 25, {
+    await call(1, "post", tasks + "/expenses", 26, {
       ...bill, payer: editorId, title: "Lunch", weights: { [ownerId]: 101 },
     }).expect(200);
     expect(JSON.stringify(await alerts(2))).not.toContain("Lunch");
-    const editorPoll = await call(1, "post", tasks + "/polls", 26, {
+    const editorPoll = await call(1, "post", tasks + "/polls", 27, {
       question: "Train or bus?", options: ["Train", "Bus"],
     }).expect(200);
-    await call(2, "patch", tasks + "/polls/" + editorPoll.body.id, 27, { choice: 1 }).expect(200);
+    await call(2, "patch", tasks + "/polls/" + editorPoll.body.id, 28, { choice: 1 }).expect(200);
     expect((await alerts(1))[0].msg).toContain("c voted in poll");
+    await call(0, "patch", tasks, 29, { autoManagePayments: false }).expect(200);
+    expect((await balances(0)).suggestions).toHaveLength(2);
+    expect((await balances(2)).suggestions).toEqual([{ from: viewer, to: editorId, amount: 101 }]);
   }, 30000);
 });

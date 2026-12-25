@@ -108,14 +108,21 @@ route(
   async ({ tx, trip, body }) => {
     const where = { id: trip.id };
     const budget = z.strictObject({ budget: minor }).safeParse(body);
-    if (budget.success) {
+    const mode = z.strictObject({ autoManagePayments: z.boolean() }).safeParse(body);
+    if (mode.success) {
+      requireThat(
+        !(await tx.settlement.count({ where: { tripId: trip.id, state: "Pending" } })),
+        409, "Resolve pending payments first",
+      );
+      await tx.trip.update({ where, data: mode.data });
+    } else if (budget.success) {
       await tx.trip.update({ where, data: budget.data });
     } else if (
       z.strictObject({ archived: z.literal(true) }).safeParse(body).success
     ) {
       const { summary, payments } = await ledger(tx, trip.id);
       requireThat(
-        !Object.values(summary.net).some(Boolean) &&
+        !summary.suggestions.length && !Object.values(summary.net).some(Boolean) &&
           !payments.some((p) => p.state === "Pending"),
         409,
         "Settle balances first",
@@ -169,6 +176,7 @@ async function depart(tx: Tx, tripId: string, key: string) {
   const { summary, payments } = await ledger(tx, tripId);
   requireThat(
     summary.net[key] === 0 &&
+      !summary.suggestions.some((p) => p.from === key || p.to === key) &&
       !payments.some(
         (p) => p.state === "Pending" && [p.from, p.to].includes(key),
       ),
@@ -215,6 +223,7 @@ route(
       const l = await ledger(tx, trip.id);
       requireThat(
         !l.summary.net[key] &&
+          !l.summary.suggestions.some((p) => p.from === key || p.to === key) &&
           !l.payments.some(
             (p) => p.state === "Pending" && [p.to, p.from].includes(key),
           ),

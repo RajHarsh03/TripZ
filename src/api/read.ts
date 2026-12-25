@@ -195,8 +195,11 @@ function project(rows: Prisma.TripGetPayload<{ include: typeof relations }>, use
     pic: 0,
     role: m.role as Trip["members"][number]["role"],
   }));
+  const groupedPayments = new Set(rows.groupedPaymentIds);
+  const groupedExpenses = new Set(rows.groupedExpenseIds);
   const payments = rows.settlements.map((p) => ({
     id: p.id,
+    grouped: groupedPayments.has(p.id),
     from: p.senderId,
     to: p.recipientId,
     amount: Number(p.amount),
@@ -212,6 +215,7 @@ function project(rows: Prisma.TripGetPayload<{ include: typeof relations }>, use
     payer: e.payerId,
     by: e.authorId,
     method: e.method,
+    grouped: groupedExpenses.has(e.id),
     locked: e.status === "locked",
     void: e.status === "void",
     weights: Object.fromEntries(
@@ -221,7 +225,7 @@ function project(rows: Prisma.TripGetPayload<{ include: typeof relations }>, use
       e.splits.map((s) => [s.memberId, Number(s.amount)]),
     ),
   }));
-  const data = { members, payments, expenses };
+  const data = { members, payments, expenses, autoManagePayments: rows.autoManagePayments };
   const summary = totals(data);
   // Transactions and owners need the complete ledger. Match repayments before
   // filtering so both parties see the same suggested transfers.
@@ -238,6 +242,7 @@ function project(rows: Prisma.TripGetPayload<{ include: typeof relations }>, use
   };
   return {
     ...visible,
+    autoManagePayments: rows.autoManagePayments,
     summary: {
       ...totals(visible),
       net: { [me]: summary.net[me] },
