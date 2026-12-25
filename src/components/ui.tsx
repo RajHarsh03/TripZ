@@ -103,6 +103,22 @@ export function Dialog({
             </D.Close>
           </div>
           <form
+            onPasteCapture={(event) => {
+              const input = event.target;
+              if (input instanceof HTMLInputElement && input.inputMode === "decimal" &&
+                  /[^0-9.]/.test(event.clipboardData.getData("text"))) {
+                event.preventDefault();
+              }
+            }}
+            onInputCapture={({ target }) => {
+              if (!(target instanceof HTMLInputElement) || target.inputMode !== "decimal") return;
+              const value = target.value;
+              const clean = value.replace(/[^0-9.]/g, "");
+              if (clean === value) return;
+              const cursor = value.slice(0, target.selectionStart ?? value.length).replace(/[^0-9.]/g, "").length;
+              target.value = clean;
+              target.setSelectionRange(cursor, cursor);
+            }}
             onSubmit={async (e) => {
               e.preventDefault();
               if (busy || !submit) return;

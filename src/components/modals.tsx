@@ -438,6 +438,7 @@ export function Modals() {
         </div>
         <Field
           label="Estimated cost (₹)"
+          inputMode="decimal"
           name="cost"
           defaultValue={(a?.cost || 0) / 100}
         />
@@ -617,7 +618,7 @@ export function Modals() {
           Paid to {t.members.find((m) => m.id === id)?.name}. This records a
           payment you already made.
         </p>
-        <Field label="Amount (₹)" name="amount" defaultValue={p.amount / 100} />
+        <Field label="Amount (₹)" name="amount" inputMode="decimal" defaultValue={p.amount / 100} />
         <Select
           label="Payment method"
           name="paymentMethod"

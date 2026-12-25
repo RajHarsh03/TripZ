@@ -1072,6 +1072,17 @@ progress {
   border: 1px solid var(--line);
   font-weight: 700;
 }
+/* Keep the arrows in place when the last week has only a few days. */
+.days button[aria-pressed]:nth-child(2):nth-last-child(2) {
+  max-width: 120px;
+  margin-right: auto;
+}
+@media (min-width: 681px) {
+  .days:has(> button:last-child:nth-child(-n+5)) button[aria-pressed] {
+    max-width: 120px;
+  }
+  .days button[aria-pressed]:nth-last-child(2) { margin-right: auto; }
+}
 .days button[aria-pressed="true"] {
   background: #ffdf85;
   border-color: var(--ink);
