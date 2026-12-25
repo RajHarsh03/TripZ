@@ -428,13 +428,48 @@ describe.runIf(
     const first = await call(2, "post", tasks + "/settlements", 17, {
       ...record, to: editorId, amount: 3000,
     }).expect(200);
+    for (const n of [0, 1])
+      expect((await alerts(n))[0].msg).toContain("c recorded a ₹30 repayment via UPI");
     expect((await balances(0)).suggestions).toEqual([remainder]);
     const second = await call(0, "post", tasks + "/settlements", 18, {
       to: editorId, amount: 2000, paymentMethod: "Cash",
     }).expect(200);
     await call(1, "post", "/settlements/" + first.body.id + "/confirm", 19).expect(200);
+    expect((await alerts(0))[0].msg).toContain("b confirmed a ₹30 repayment via UPI");
+    expect(JSON.stringify(await alerts(2))).not.toContain("₹20 repayment via Cash");
     await call(1, "post", "/settlements/" + second.body.id + "/confirm", 20).expect(200);
     expect((await balances(0)).net).toEqual({ [ownerId]: 0, [editorId]: 0, [viewer]: 0 });
     expect((await balances(2)).suggestions).toEqual([]);
+    const addTask = tasks + "/checklists/" + packing.body.id + "/items";
+    const targeted = await call(1, "post", addTask, 21, {
+      title: "Camera", who: viewer,
+    }).expect(200);
+    expect((await checklistAlerts(2))[0]).toContain("b added checklist item “Camera”");
+    await call(2, "patch", "/items/" + targeted.body.id, 22, { done: true }).expect(200);
+    for (const n of [0, 1])
+      expect((await checklistAlerts(n))[0]).toContain("c completed checklist item “Camera”");
+    await call(1, "post", addTask, 23, { title: "Keys", who: ownerId }).expect(200);
+    expect((await checklistAlerts(2)).join()).not.toContain("Keys");
+    const bus = await call(1, "post", tasks + "/expenses", 24, {
+      ...bill, payer: editorId, title: "Bus",
+    }).expect(200);
+    expect((await alerts(2))[0].msg).toContain("b added expense “Bus”");
+    const legacy = await db.audit.create({
+      data: {
+        tripId: ownerTrip.id, actorId: editorId, action: "post",
+        entity: "expenses", target: bus.body.id,
+        summary: { title: "Bus", recipients: [ownerId] },
+      },
+    });
+    expect(await alerts(2)).toContainEqual(expect.objectContaining({ id: legacy.id }));
+    await call(1, "post", tasks + "/expenses", 25, {
+      ...bill, payer: editorId, title: "Lunch", weights: { [ownerId]: 101 },
+    }).expect(200);
+    expect(JSON.stringify(await alerts(2))).not.toContain("Lunch");
+    const editorPoll = await call(1, "post", tasks + "/polls", 26, {
+      question: "Train or bus?", options: ["Train", "Bus"],
+    }).expect(200);
+    await call(2, "patch", tasks + "/polls/" + editorPoll.body.id, 27, { choice: 1 }).expect(200);
+    expect((await alerts(1))[0].msg).toContain("c voted in poll");
   }, 30000);
 });

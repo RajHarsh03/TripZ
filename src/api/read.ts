@@ -36,13 +36,19 @@ router.get("/notifications", async (_, s) => {
         AND a.created >= m.created AND a.summary ? 'tripTitle')
       OR (m.status='active' AND a.created >= m.created
       AND ((m.role='Owner' AND a.entity='invite' AND (a.action='accepted' OR (a.action='decline_received' AND a."actorId"=m.id)))
-      OR (p.id IS NOT NULL AND m.id IN (p."senderId",p."recipientId") AND actor.id IN (p."senderId",p."recipientId") AND actor.id<>m.id)
+      OR (p.id IS NOT NULL AND (m.role='Owner' OR m.id IN (p."senderId",p."recipientId"))
+        AND actor.id IN (p."senderId",p."recipientId") AND actor.id<>m.id)
       OR (a.entity IN ('expenses','checklists','items','reservations','polls','details','activities','leave','budget')
       AND actor."userId" <> m."userId"
       AND (a.entity <> 'expenses' OR m.role='Owner' OR e."payerId"=m.id
         OR EXISTS (SELECT FROM expense_splits x WHERE x."expenseId"=e.id AND x."memberId"=m.id))
-      AND (a.entity <> 'items' OR a.action <> 'patch' OR a.summary->>'done' IS NULL OR m.role='Owner')
-      AND CASE WHEN a.summary ? 'recipients'
+      AND (a.entity <> 'items' OR a.action <> 'patch' OR a.summary->>'done' IS NULL
+        OR m.role='Owner' OR (m.role='Editor' AND a.summary->>'completedByAssignee'='true'))
+      AND CASE
+        -- Older editor entries only recorded the owner. The expense check
+        -- above still limits access to its current payer and split members.
+        WHEN a.entity='expenses' AND a.action='post' AND e.version=1 THEN true
+        WHEN a.summary ? 'recipients'
         THEN (a.summary->'recipients') ? m.id::text
         ELSE a.entity IN ('expenses','checklists','items') AND m.created <= a.created AND (actor.role='Owner' OR m.role='Owner')
       END))))

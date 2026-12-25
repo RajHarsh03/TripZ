@@ -33,7 +33,10 @@ async function writePoll(
         jsonb_build_object('title',s.question,'recipients',(
           SELECT jsonb_agg(m.id) FROM trip_members m
           WHERE m."tripId"=a.id AND m.status='active' AND m.id<>a.actor
-          AND (a.role='Owner' OR m.role='Owner')
+          AND (a.role='Owner' OR m.role='Owner' OR
+            (${action === "patch"} AND m.role='Editor' AND EXISTS (
+              SELECT FROM polls p WHERE p.id=s.id AND p."tripId"=a.id AND p."authorId"=m.id
+            )))
         )) FROM allowed a CROSS JOIN saved s
     )
     SELECT EXISTS(SELECT FROM member) AS allowed,

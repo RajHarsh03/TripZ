@@ -131,6 +131,8 @@ export function route(
           title?: string;
           question?: string;
           overlap?: boolean;
+          assigneeId?: string | null;
+          assignmentChanged?: boolean;
         };
         const removal = entity === "members" && method === "delete";
         const auditEntity =
@@ -150,12 +152,16 @@ export function route(
             "polls",
             "details",
           ].includes(entity);
+        const assignee = entity === "items" ? data.assigneeId ?? null : null;
         const summary = removal
           ? JSON.stringify({ tripTitle: trip.title })
           : notify
             ? JSON.stringify({
                 title: data.title ?? data.question,
                 done: entity === "items" ? r.body?.done : undefined,
+                completedByAssignee: taskToggle && assignee === actor.id || undefined,
+                assignedTo: entity === "items" && (method === "post" || data.assignmentChanged)
+                  ? assignee : undefined,
               })
             : "{}";
         const result = {
@@ -172,7 +178,20 @@ export function route(
           CASE WHEN ${notify} THEN ${summary}::jsonb || jsonb_build_object('recipients', (
             SELECT jsonb_agg(m.id) FROM trip_members m
             WHERE m."tripId"=bumped.id AND m.status='active' AND m.id <> ${actor.id}::uuid
-              AND (${actor.role === "Owner" && !taskToggle} OR m.role='Owner')
+              AND (${actor.role === "Owner" && !taskToggle} OR m.role='Owner'
+                OR (${actor.role === "Editor" && !taskToggle} AND m.id=${assignee}::uuid)
+                OR (${entity === "expenses" && actor.role === "Editor"} AND EXISTS (
+                  SELECT FROM expenses e WHERE e.id=${data.id}::uuid AND e."tripId"=bumped.id
+                    AND (e."payerId"=m.id OR EXISTS (
+                      SELECT FROM expense_splits x WHERE x."expenseId"=e.id AND x."memberId"=m.id
+                    ))
+                ))
+                OR (${taskToggle && assignee === actor.id} AND m.role='Editor' AND m.id=(
+                  SELECT a."actorId" FROM audit_logs a
+                  WHERE a."tripId"=bumped.id AND a.entity='items' AND a.target=${data.id}::uuid
+                    AND a.summary ? 'assignedTo'
+                  ORDER BY a.created DESC, a.id DESC LIMIT 1
+                )))
           )) ELSE ${summary}::jsonb END
           FROM bumped`;
         if (token)

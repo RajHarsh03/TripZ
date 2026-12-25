@@ -200,17 +200,17 @@ route(
         listId: key,
         done: false,
       },
-      select: { id: true, title: true },
+      select: { id: true, title: true, assigneeId: true },
     });
   },
 );
 route("patch", "/items/:key", async ({ tx, trip, actor, key, body }) => {
   const d = z.union([task, z.strictObject({ done: z.boolean() })]).parse(body);
+  const { assigneeId, done } = await tx.item.findUniqueOrThrow({
+    where: { id: key, list: { tripId: trip.id } },
+    select: { assigneeId: true, done: true },
+  });
   if ("done" in d) {
-    const { assigneeId, done } = await tx.item.findUniqueOrThrow({
-      where: { id: key, list: { tripId: trip.id } },
-      select: { assigneeId: true, done: true },
-    });
     requireThat(
       assigneeId ? assigneeId === actor.id : actor.role !== "Viewer",
       403,
@@ -220,12 +220,13 @@ route("patch", "/items/:key", async ({ tx, trip, actor, key, body }) => {
   }
   if ("who" in d && d.who) await member(tx, trip.id, d.who);
   const data = "done" in d ? d : { title: d.title, assigneeId: d.who || null };
-  return tx.item.update({
+  const item = await tx.item.update({
     where: { id: key },
     data: { ...data, version: { increment: 1 } },
-    select: { id: true, title: true },
+    select: { id: true, title: true, assigneeId: true },
   });
+  return { ...item, assignmentChanged: item.assigneeId !== assigneeId };
 });
 route("delete", "/items/:key", async ({ tx, key }) =>
-  tx.item.delete({ where: { id: key }, select: { id: true, title: true } }),
+  tx.item.delete({ where: { id: key }, select: { id: true, title: true, assigneeId: true } }),
 );
