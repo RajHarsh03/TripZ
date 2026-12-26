@@ -1,6 +1,7 @@
 {
   "name": "tripz-web",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "scripts": {
     "lint": "eslint src tests *.mjs",
