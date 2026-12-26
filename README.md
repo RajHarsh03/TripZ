@@ -38,7 +38,13 @@ Run npm run migrate once per new database or migration release. In separate term
 
 ## Working with trips
 
-Sign in, create a trip and invite verified email addresses from Members. Recipients accept in the Invitations inbox. There is no outbound email or money transfer. Add activities, checklists and bookings. Attach PDF, PNG or JPEG files up to 2 MiB each with a 50 MiB active and pending quota per trip. Confirm repayments only after funds arrive. Confirmation locks previous active expenses. A trip must be settled to archive. Deletion hides a trip and queues file removal but retains ledger and audit history.
+Sign in, create a trip and invite verified email addresses from Members. Recipients can open the emailed link or use their Invitations inbox. TripZ records repayments without transferring money. Add activities, checklists and bookings. Attach PDF, PNG or JPEG files up to 2 MiB each with a 50 MiB active and pending quota per trip. Confirm repayments only after funds arrive. Confirmation locks previous active expenses. A trip must be settled to archive. Deletion hides a trip and queues file removal but retains ledger and audit history.
+
+### Email delivery
+
+Set server-only `RESEND_API_KEY` and `EMAIL_FROM` separately on Render (invitations) and Vercel (verification codes). Use verified sender addresses. Render builds invitation links from the exact HTTPS `WEB_ORIGIN`. An invitation stays in the inbox if sending fails. Revoke it and invite again to send a new link. Opening a link never grants access. Accepting requires the invited verified primary email and a pending, unexpired invitation.
+
+On Vercel set `CLERK_WEBHOOK_SIGNING_SECRET` for the Clerk `email.created` subscription at `/api/webhooks/clerk`. Keep Clerk delivery enabled during rollout. Test in a separate Clerk environment with a controlled recipient before disabling **Delivered by Clerk** for the six-digit OTP templates only. Other email templates must stay enabled. A 204 for a Clerk-delivered message means the webhook skipped it. Verify the email in Resend and complete sign-in before switching production. Re-enable Clerk delivery immediately if delivery fails. Keep webhook payloads, codes and credentials out of logs.
 
 ## Checks
 
