@@ -37,6 +37,7 @@ type Context = {
   key: string;
   body: unknown;
   r: Request;
+  afterCommit: (send: () => Promise<void>) => void;
 };
 async function parent(tx: Tx, resource: string, key: string) {
   const where = { id: key };
@@ -75,6 +76,7 @@ export function route(
   router[method](path, async (r, s) => {
     const user: User = s.locals.user,
       key = r.params.key ? id.parse(r.params.key) : "";
+    let deliver: (() => Promise<void>) | undefined;
     const result = await db.$transaction(
       async (tx) => {
         const tripId = r.params.trip
@@ -98,7 +100,9 @@ export function route(
           403,
           "Access denied",
         );
-        const ctx = { tx, trip, actor, user, key, body: r.body, r };
+        const ctx = { tx, trip, actor, user, key, body: r.body, r,
+          afterCommit(send: () => Promise<void>) { deliver = send; },
+        };
         if (!write) return fn(ctx);
         const financial =
           method === "post" && ["expenses", "settlements"].includes(entity);
@@ -213,6 +217,17 @@ export function route(
         timeout: 20000,
       },
     );
+    if (deliver) {
+      let emailAccepted = false;
+      try {
+        await deliver();
+        emailAccepted = true;
+      } catch {
+        // The in-app invitation is already committed.
+        console.warn("Trip invitation email could not be submitted");
+      }
+      return s.json({ ...(result as object), emailAccepted });
+    }
     s.json(result);
   });
 }

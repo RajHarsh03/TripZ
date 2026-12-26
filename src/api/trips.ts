@@ -5,6 +5,7 @@ import { audit, hash, lock, member, page, route, router } from "./access";
 import { date, ledger } from "./read";
 import { tripFields } from "../shared/model";
 import { covers } from "../shared/storage";
+import { sendInvitation } from "../shared/mail";
 const fields = tripFields
   .extend({
     budget: minor,
@@ -242,7 +243,7 @@ route("get", "/trips/:trip/members/:key", async ({ tx, trip, key }) =>
 route(
   "post",
   "/trips/:trip/invites",
-  async ({ tx, trip, body, actor }) => {
+  async ({ tx, trip, body, actor, user, afterCommit }) => {
     const data = z
       .strictObject({ email: z.email().toLowerCase(), role })
       .parse(body);
@@ -269,6 +270,7 @@ route(
         expires: new Date(Date.now() + 7 * 86400000),
       },
     });
+    afterCommit(() => sendInvitation(invite, trip, user.name));
     return { id: invite.id, token };
   },
   true,
