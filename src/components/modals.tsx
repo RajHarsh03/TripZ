@@ -678,8 +678,8 @@ export function Modals() {
         <Field type="email" name="email" label="Email address" />
         <Select name="role" label="Access" options={["Editor", "Viewer"]} />
         <p>
-          Valid for seven days. Sign in with this email to accept. No email is
-          sent.
+          We’ll email a link valid for seven days. Sign in with the invited
+          email address to accept.
         </p>
       </Dialog>
     );

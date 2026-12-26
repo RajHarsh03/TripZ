@@ -113,7 +113,15 @@ function TripApp(session: Session) {
       typeof window === "undefined" ? "" : location.hash.slice(1),
     ),
     [now, setNow] = useState(Date.now),
-    [modal, m] = useState<Modal>({ kind: "" }),
+    [modal, m] = useState<Modal>(() => {
+      try {
+        const id = sessionStorage.getItem("tripz.invitation");
+        if (id) return { kind: "inbox", id };
+      } catch {
+        // Storage is optional.
+      }
+      return { kind: "" };
+    }),
     [message, setMsg] = useState(""),
     [mobileError, setMobileError] = useState(""),
     [toastFailure, setToastFailure] = useState(false),
@@ -287,7 +295,7 @@ function TripApp(session: Session) {
   ]);
   const mutation = useMutation({
     mutationFn: (command: Command) =>
-      api.send<{ id: string; version: number }>(command),
+      api.send<{ id: string; version: number; emailAccepted?: boolean }>(command),
     retry: false,
   });
   const retry = useRef(new Map<string, string>());
@@ -299,6 +307,11 @@ function TripApp(session: Session) {
     m({ kind: "" });
   };
   useEffect(() => {
+    try {
+      sessionStorage.removeItem("tripz.invitation");
+    } catch {
+      // Storage is optional.
+    }
     function navigate(event: HashChangeEvent) {
       setMobileError("");
       const next = location.hash.slice(1);
@@ -465,6 +478,10 @@ function TripApp(session: Session) {
           token,
           version,
         });
+        if (result.emailAccepted === false) {
+          msg = "Invitation saved in TripZ. Email delivery couldn’t be confirmed.";
+          uploadFailed = true;
+        }
         if (pollWrite) {
           await qc.cancelQueries({ queryKey: detailKey });
           qc.setQueryData<Trip>(detailKey, (old) => {
@@ -518,6 +535,7 @@ function TripApp(session: Session) {
           qc.removeQueries({ queryKey: detailKey });
           go();
         }
+        if (path === "/invites/decline" && modal.id) close();
         if (path === "/trips" || path === "/invites/accept") go(result.id);
         if (method === "DELETE" && path === "/trips/" + tripId) go();
       }
@@ -562,6 +580,9 @@ function TripApp(session: Session) {
     expires: Date.parse(i.expires),
   }));
   const count = invites.filter((x) => x.expires > now).length;
+  const displayedInvites = modal.kind === "inbox" && modal.id
+    ? invites.filter((invite) => invite.id === modal.id)
+    : invites;
   return (
     <Context.Provider
       value={{
@@ -731,9 +752,11 @@ function TripApp(session: Session) {
           ) : inbox.isPending ? (
             <Empty>Loading invitations…</Empty>
           ) : (
-            !invites.length && <Empty>No invitations waiting.</Empty>
+            !displayedInvites.length && <Empty>{modal.id
+              ? "This invitation is no longer available. Check that you signed in with the invited email."
+              : "No invitations waiting."}</Empty>
           )}
-          {invites.map((i) => (
+          {displayedInvites.map((i) => (
             <InvitationCard key={i.id} invitation={i} />
           ))}
         </Dialog>

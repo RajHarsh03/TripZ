@@ -10,7 +10,7 @@ export default function Splash() {
   // Keep the same animation across Clerk verification and recovery steps.
   const section = path.split("/")[1];
   // The shared itinerary controls its own loader until the request completes.
-  if (section === "share") return null;
+  if (section === "share" || section === "invite") return null;
   if (section === "dashboard")
     return (
       <div className={styles.dashboard}>
