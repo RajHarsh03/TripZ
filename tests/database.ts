@@ -26,6 +26,7 @@ const pg = new EmbeddedPostgres({
 process.env.NEON_DATABASE_URL =
   "postgresql://postgres:" + password + "@127.0.0.1:" + port + "/postgres";
 process.env.TRIPZ_EPHEMERAL = "1";
+delete process.env.RESEND_API_KEY;
 async function run(file: string, args: string[]) {
   const child = spawn(process.execPath, [file, ...args], {
     stdio: "inherit",

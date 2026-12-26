@@ -1,4 +1,6 @@
-import { test, expect, describe } from "vitest";
+import { test, expect, describe, vi } from "vitest";
+import { sendInvitation } from "../src/shared/mail";
+vi.mock("../src/shared/mail", () => ({ sendInvitation: vi.fn() }));
 import request from "supertest";
 import { db } from "../src/api/core";
 import { application } from "../src/api/app";
@@ -81,12 +83,19 @@ describe.runIf(
     const other =
       "/trips/" +
       (await call(0, "post", "/trips", 0, fields).expect(200)).body.id;
-    const invite = (
+    vi.mocked(sendInvitation).mockRejectedValueOnce(new Error("Provider offline"));
+    const invitationResult = (
       await call(0, "post", other + "/invites", 1, {
         email: users[3].email,
         role: "Viewer",
       }).expect(200)
-    ).body.id;
+    ).body;
+    const invite = invitationResult.id;
+    expect(invitationResult.emailAccepted).toBe(false);
+    expect(sendInvitation).toHaveBeenCalledWith(
+      expect.objectContaining({ id: invite, email: users[3].email }),
+      expect.objectContaining({ title: fields.title }), users[0].name,
+    );
     const revoke = other + "/invites/" + invite;
     await call(1, "delete", revoke, 2).expect(403);
     await call(0, "delete", revoke, 1).expect(409);
