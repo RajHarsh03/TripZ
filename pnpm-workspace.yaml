@@ -1,4 +1,6 @@
 packages: ['.']
+# Amplify's middleware packager cannot follow links into pnpm's virtual store.
+nodeLinker: hoisted
 allowBuilds:
   sharp: true
   esbuild: true
