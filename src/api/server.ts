@@ -71,7 +71,7 @@ const app = application(
   ],
   env.WEB_ORIGIN,
 );
-app.listen(env.API_PORT, "127.0.0.1", () =>
+app.listen(env.API_PORT, env.host, () =>
   console.log("TripZ API listening on", env.API_PORT),
 );
 

@@ -36,10 +36,14 @@ export const config = z.object({
   API_PORT: z.coerce.number().int().positive().max(65535).default(4010),
 });
 export function settings() {
-  const env = config.safeParse(process.env);
+  const render = process.env.RENDER === "true";
+  const env = config.safeParse({
+    ...process.env,
+    API_PORT: render ? process.env.PORT ?? "10000" : process.env.API_PORT,
+  });
   if (!env.success)
     throw Error(
-      "Set the following in .env: " +
+      "Missing or invalid environment variables: " +
         env.error.issues.map((i) => i.path.join(".")).join(", "),
     );
   const origin = new URL(env.data.WEB_ORIGIN);
@@ -49,5 +53,5 @@ export function settings() {
       origin.protocol !== "https:")
   )
     throw Error("Use an exact HTTPS WEB_ORIGIN or a local development origin");
-  return env.data;
+  return { ...env.data, host: render ? "0.0.0.0" : "127.0.0.1" };
 }

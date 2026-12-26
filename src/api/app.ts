@@ -26,7 +26,9 @@ export function application(identity: RequestHandler[], origin: string) {
       message: { error: "Too many requests" },
     }),
   );
-  app.get("/health", (_, s) => s.json({ status: "ok" }));
+  app.get(["/health", "/api/health"], (_, s) =>
+    s.set("Cache-Control", "no-store").json({ status: "ok" }),
+  );
   app.get("/ready", async (_, s) => {
     await db.$queryRaw`SELECT 1 FROM trips LIMIT 1`;
     s.json({ status: "ready" });

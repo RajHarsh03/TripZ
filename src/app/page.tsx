@@ -1,4 +1,5 @@
 import Footer from "@/components/footer";
+import ApiWarmup from "@/components/api-warmup";
 import Brand, { Wordmark } from "@/components/brand";
 import styles from "./landing.module.css";
 import {
@@ -69,6 +70,7 @@ export default async function Landing() {
   if (configured && (await auth()).userId) redirect("/dashboard");
   return (
     <main id="top" className={styles.grid}>
+      {process.env.NODE_ENV === "production" && <ApiWarmup />}
       <header className={styles.bar}>
         <div>
           <a href="#top">
