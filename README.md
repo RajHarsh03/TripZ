@@ -89,7 +89,11 @@ Restart both local processes after changing `.env`. Keep credentials out of Git.
 | `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET` | API | Private Neon Object Storage bucket and region. |
 | `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | API | Server credentials for signed file operations. |
 | `RESEND_API_KEY`, `EMAIL_FROM` | API and optionally web | Verified sender for invitations on the API and custom verification codes on the web service. |
+| `GEMINI_API_KEY`, `GEMINI_MODEL` | API only | Key and optional model for AI generation. Never expose the key in the browser. |
+| `AI_DAILY_LIMIT` | API only | Defaults to 20 generation requests per account across all trips and dashboard chats. Resets at midnight in Asia/Kolkata. |
 | `CLERK_WEBHOOK_SIGNING_SECRET` | Web | Signing secret for the Clerk email webhook. |
+
+Each model-backed chat or itinerary batch uses one request, including attempts that fail or are stopped after quota reservation. An automatic retry within the same itinerary batch counts once. Local answers, chat history and saving approved drafts do not consume daily quota. Run the database migrations before enabling this feature.
 
 ### Private uploads
 
