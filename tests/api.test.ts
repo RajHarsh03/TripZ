@@ -276,7 +276,7 @@ describe.runIf(
         who: "",
       }).expect(200)
     ).body;
-    await call(2, "patch", "/items/" + item.id, 10, { done: true }).expect(403);
+    await call(2, "patch", "/items/" + item.id, 10, { title: "Edit", who: "" }).expect(403);
     await call(1, "patch", "/items/" + item.id, 10, { done: true }).expect(200);
     expect(
       (await alerts(0)).slice(0, 3).map((n: { msg: string }) => n.msg),
@@ -394,6 +394,9 @@ describe.runIf(
     const ownerId = (await call(0, "get", tasks)).body.myMemberId;
     const bill = { ...expense, payer: ownerId, weights: { [viewer]: 101 } };
     await call(2, "post", tasks + "/expenses", 11, bill).expect(403);
+    await call(0, "post", tasks + "/checklists", 5, {
+      title: "Invalid assignment", items: [{ title: "Passport", who: crypto.randomUUID() }],
+    }).expect(400);
     await call(0, "post", tasks + "/expenses", 11, bill).expect(200);
     const record = { to: ownerId, amount: 101, paymentMethod: "UPI" };
     const sent = await call(2, "post", tasks + "/settlements", 12, record).expect(200);
@@ -494,3 +497,18 @@ describe.runIf(
     expect((await balances(2)).suggestions).toEqual([{ from: viewer, to: editorId, amount: 101 }]);
   }, 30000);
 });
+    const personal = "/items/" + another.body.id;
+    const packingFor = async (n: number) => (await call(n, "get", tasks).expect(200)).body.lists[0];
+    expect((await packingFor(2)).items).toContainEqual(expect.objectContaining({ id: another.body.id, done: false }));
+    await call(2, "patch", personal, 30, { done: true }).expect(200);
+    await call(2, "patch", personal, 31, { done: true }).expect(409);
+    await call(2, "patch", personal, 31, { done: false }).expect(409);
+    expect((await packingFor(2)).items).toContainEqual(expect.objectContaining({ id: another.body.id, done: true }));
+    const editorList = await packingFor(1);
+    expect(editorList.progress).toBeUndefined();
+    expect(editorList.items).toContainEqual(expect.objectContaining({ id: another.body.id, done: false }));
+    expect((await packingFor(0)).progress).toEqual(expect.arrayContaining([
+      { memberId: viewer, done: 1, total: 2 },
+      { memberId: ownerId, done: 1, total: 2 },
+      { memberId: editorId, done: 0, total: 2 },
+    ]));

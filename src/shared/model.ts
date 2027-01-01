@@ -137,7 +137,12 @@ export type Trip = {
   invites: Invite[];
   activities: Activity[];
   bookings: Booking[];
-  lists: { id: string; title: string; items: Task[] }[];
+  lists: {
+    id: string;
+    title: string;
+    items: Task[];
+    progress?: { memberId: string; done: number; total: number }[];
+  }[];
   polls: {
     id: string;
     question: string;

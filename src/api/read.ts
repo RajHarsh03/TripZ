@@ -359,7 +359,10 @@ export async function detail(tx: Tx, tripId: string, userId: string) {
       },
       checklists: {
         orderBy: { created: "asc" },
-        include: { items: { orderBy: { created: "asc" } } },
+        include: { items: {
+          orderBy: { created: "asc" },
+          include: { completions: { select: { memberId: true } } },
+        } },
       },
       invitations: {
         where: { status: "pending", expires: { gt: new Date() } },
@@ -432,16 +435,25 @@ export async function detail(tx: Tx, tripId: string, userId: string) {
       start: local(b.start),
       end: local(b.end),
     })),
-    lists: t.checklists.map((l) => ({
-      id: l.id,
-      title: l.title,
-      items: l.items.map((i) => ({
-        id: i.id,
-        title: i.title,
-        who: i.assigneeId || "",
-        done: i.done,
-      })),
-    })),
+    lists: t.checklists.map((l) => {
+      const counts = new Map<string, number>();
+      let total = 0;
+      const items = l.items.map((i) => {
+        if (!i.assigneeId) {
+          total++;
+          for (const { memberId } of i.completions)
+            counts.set(memberId, (counts.get(memberId) ?? 0) + 1);
+        }
+        return {
+          id: i.id, title: i.title, who: i.assigneeId || "",
+          done: i.assigneeId ? i.done : i.completions.some(c => c.memberId === myMemberId),
+        };
+      });
+      const progress = owner && total ? data.members.map(m => ({
+        memberId: m.id, done: counts.get(m.id) ?? 0, total,
+      })) : undefined;
+      return { id: l.id, title: l.title, items, progress };
+    }),
     files: t.attachments.filter((f) => owner || !f.expenseId ||
       data.expenses.some((e) => e.id === f.expenseId)).map((f) => ({
       id: f.id,

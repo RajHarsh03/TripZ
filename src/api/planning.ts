@@ -160,12 +160,30 @@ route("delete", "/reservations/:key", async ({ tx, key }) => {
     select: { id: true, title: true },
   });
 });
-route("post", "/trips/:trip/checklists", async ({ tx, trip, body }) =>
-  tx.checklist.create({
-    data: { tripId: trip.id, ...z.strictObject({ title }).parse(body) },
-    select: { id: true, title: true },
-  }),
-);
+const task = z.strictObject({ title, who: z.union([id, z.literal("")]) });
+route("post", "/trips/:trip/checklists", async ({ tx, trip, actor, body }) => {
+  const entry = z.union([task, title.transform(title => ({ title, who: "" }))]);
+  const list = z.strictObject({ title, items: z.array(entry).max(40).default([]) }).parse(body);
+  const ids = [...new Set(list.items.map(item => item.who).filter(Boolean))];
+  const members = ids.length ? await tx.membership.findMany({
+    where: { tripId: trip.id, status: "active" }, select: { id: true, role: true },
+  }) : [];
+  requireThat(ids.every(id => members.some(m => m.id === id)), 400, "Choose a member of this trip");
+  const created = await tx.checklist.create({
+    data: { tripId: trip.id, title: list.title,
+      items: { create: list.items.map(({ title, who }) => ({ title, assigneeId: who || null, done: false })) } },
+    select: { id: true, title: true, items: { select: { id: true, title: true, assigneeId: true } } },
+  });
+  if (ids.length) {
+    await tx.audit.createMany({ data: created.items.filter(item => item.assigneeId).map(item => ({
+      tripId: trip.id, actorId: actor.id, action: "post", entity: "items", target: item.id,
+      summary: { title: item.title, assignedTo: item.assigneeId,
+        recipients: members.filter(m => m.id !== actor.id &&
+          (actor.role === "Owner" || m.role === "Owner" || m.id === item.assigneeId)).map(m => m.id) },
+    })) });
+  }
+  return { id: created.id, title: created.title };
+});
 route(
   "patch",
   "/trips/:trip/checklists/:key",
@@ -183,7 +201,6 @@ route("delete", "/trips/:trip/checklists/:key", async ({ tx, trip, key }) => {
   });
   return tx.checklist.delete({ where, select: { id: true, title: true } });
 });
-const task = z.strictObject({ title, who: z.union([id, z.literal("")]) });
 route(
   "post",
   "/trips/:trip/checklists/:key/items",
@@ -206,20 +223,31 @@ route(
 );
 route("patch", "/items/:key", async ({ tx, trip, actor, key, body }) => {
   const d = z.union([task, z.strictObject({ done: z.boolean() })]).parse(body);
-  const { assigneeId, done } = await tx.item.findUniqueOrThrow({
+  const { assigneeId, done, title } = await tx.item.findUniqueOrThrow({
     where: { id: key, list: { tripId: trip.id } },
-    select: { assigneeId: true, done: true },
+    select: { assigneeId: true, done: true, title: true },
   });
   if ("done" in d) {
     requireThat(
-      assigneeId ? assigneeId === actor.id : actor.role !== "Viewer",
+      !assigneeId || assigneeId === actor.id,
       403,
       "You cannot check this item",
     );
-    requireThat(d.done && !done, 409, "Completed items cannot be changed");
+    requireThat(d.done && (!assigneeId || !done), 409, "Completed items cannot be changed");
+    if (!assigneeId) {
+      const result = await tx.itemCompletion.createMany({
+        data: [{ itemId: key, memberId: actor.id }],
+        skipDuplicates: true,
+      });
+      requireThat(result.count === 1, 409, "Item already completed");
+      return { id: key, title, assigneeId };
+    }
   }
   if ("who" in d && d.who) await member(tx, trip.id, d.who);
-  const data = "done" in d ? d : { title: d.title, assigneeId: d.who || null };
+  const data = "done" in d ? d : {
+    title: d.title, assigneeId: d.who || null,
+    done: (d.who || null) === assigneeId ? done : false,
+  };
   const item = await tx.item.update({
     where: { id: key },
     data: { ...data, version: { increment: 1 } },
