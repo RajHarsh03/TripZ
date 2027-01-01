@@ -320,7 +320,7 @@ export default function Assistant({ chat, send, floating = false, refresh }: {
     }}>
       <D.Trigger className={floating ? "btn primary aiFloat" : "btn light aiLaunch"}
         aria-label="Plan with AI">
-        <Sparkles />{!floating && "Plan with AI"}
+        <Sparkles />{!floating && <span>Plan with AI</span>}
       </D.Trigger>
       <D.Portal>
         <D.Content className="aiDrawer" onInteractOutside={e => e.preventDefault()} onOpenAutoFocus={(e) => {

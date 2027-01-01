@@ -2203,10 +2203,29 @@ label.picker {
 @media (max-width: 600px) {
   .aiDrawer { --inset: 12px; }
   .aiLog, .aiBottom { padding-inline: 12px; }
-  .mainTitle:has(.dashboardTools) { flex-wrap: wrap; }
-  .dashboardTools.row { width: 100%; gap: 10px; flex-wrap: nowrap; }
-  .dashboardTools .btn:not(.icon) { flex: 1; padding-inline: 4px; justify-content: center; gap: 5px; }
-  .dashboardTools .btn svg { width: 16px; }
+}
+@media (max-width: 680px) {
+  .mainTitle:has(.dashboardTools) { gap: 6px; }
+  .dashboardTools.row { gap: 8px; margin-left: auto; }
+  .dashboardTools .aiLaunch {
+    position: fixed;
+    right: 22px;
+    bottom: calc(24px + env(safe-area-inset-bottom));
+    z-index: 15;
+    width: 50px;
+    height: 50px;
+    padding: 0;
+    justify-content: center;
+    border-radius: 50%;
+    background: var(--accent);
+  }
+  .aiLaunch span { display: none; }
+  .dashboardTools .aiLaunch svg { width: 24px; height: 24px; color: inherit; }
+}
+@media (max-width: 360px) {
+  .mainTitle:has(.dashboardTools) h1 { font-size: 25px; }
+  .dashboardTools.row { gap: 4px; }
+  .dashboardTools .btn.primary { padding-inline: 8px; gap: 4px; }
 }
 
 .planPreview {
