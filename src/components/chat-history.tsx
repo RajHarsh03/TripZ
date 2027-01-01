@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Pencil, Trash2 } from "lucide-react";
 import type { Turn } from "@/client/transport";
 import type { Plan, Send } from "./plan-preview";
@@ -14,10 +14,11 @@ type Snapshot = {
 type Summary = { id: string; title: string; updated: string; revision: number };
 type Stored = Summary & { content: Snapshot };
 
-export function useChatHistory(send: Send, tripId: string | undefined, content: Snapshot,
+export function useChatHistory(send: Send, userId: string, tripId: string | undefined, content: Snapshot,
   restore: (value?: Snapshot) => void) {
   const base = "/ai/history";
   const scope = tripId ? "?trip=" + tripId : "";
+  const sessionKey = "tripz.chat." + userId + "." + (tripId ?? "dashboard");
   const current = useRef({ id: "", revision: 0 });
   const previous = useRef("");
   const queue = useRef(Promise.resolve());
@@ -28,7 +29,23 @@ export function useChatHistory(send: Send, tripId: string | undefined, content: 
   const [more, setMore] = useState(false);
   const { turns, planning, proposal, version, notice } = content;
 
+  const remember = useCallback((id?: string) => {
+    try {
+      if (id) sessionStorage.setItem(sessionKey, id);
+      else sessionStorage.removeItem(sessionKey);
+    } catch { /* Chat still works when browser storage is disabled. */ }
+  }, [sessionKey]);
+
+  function resume() {
+    if (current.current.id || loading || rows) return;
+    try {
+      const id = sessionStorage.getItem(sessionKey);
+      if (id && /^[a-f0-9-]{36}$/i.test(id)) void load(id);
+    } catch { /* Start fresh without session storage. */ }
+  }
+
   function select(chat?: Stored) {
+    remember(chat?.id);
     current.current = { id: chat?.id ?? "", revision: chat?.revision ?? 0 };
     const data = chat?.content;
     previous.current = data ? JSON.stringify({ turns: data.turns, planning: data.planning,
@@ -46,7 +63,10 @@ export function useChatHistory(send: Send, tripId: string | undefined, content: 
     if (key === previous.current) return;
     previous.current = key;
     const target = current.current;
-    if (!target.id) target.id = crypto.randomUUID();
+    if (!target.id) {
+      target.id = crypto.randomUUID();
+      remember(target.id);
+    }
     queue.current = queue.current.then(async () => {
       try {
         const result = await send<{ revision: number }>({
@@ -59,7 +79,7 @@ export function useChatHistory(send: Send, tripId: string | undefined, content: 
         if (target === current.current) setError("Chat not saved. Retry or reopen the saved conversation.");
       }
     });
-  }, [turns, planning, proposal, version, notice, send, scope, retry]);
+  }, [turns, planning, proposal, version, notice, send, scope, retry, remember]);
 
   async function run(action: () => Promise<void>) {
     setLoading(true);
@@ -101,7 +121,7 @@ export function useChatHistory(send: Send, tripId: string | undefined, content: 
     });
   }
 
-  return { rows, loading, error, more, list, load, change, back: () => setRows(null),
+  return { rows, loading, error, more, list, load, change, resume, back: () => setRows(null),
     fresh: () => select(), retry: () => {
       if (error.startsWith("Chat not saved")) {
         previous.current = "";

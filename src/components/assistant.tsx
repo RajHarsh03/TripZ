@@ -57,8 +57,8 @@ export default function Assistant({ chat, send, floating = false, refresh }: {
   const log = useRef<HTMLDivElement>(null);
   const follow = useRef(true);
   const input = useRef<HTMLTextAreaElement>(null);
-  const startFresh = useRef(false);
-  const history = useChatHistory(send, trip?.id, { turns, planning, proposal, version, notice }, value => {
+  const scrollPosition = useRef(0);
+  const history = useChatHistory(send, app.user.id, trip?.id, { turns, planning, proposal, version, notice }, value => {
     follow.current = true;
     setDraft("");
     setError("");
@@ -298,14 +298,11 @@ export default function Assistant({ chat, send, floating = false, refresh }: {
   return (
     <D.Root modal={false} open={open} onOpenChange={(next) => {
       if (busy === "saving") return;
-      if (next && startFresh.current && !busy && !history.loading && !history.error) {
-        history.fresh();
-      }
-      startFresh.current = !next;
-      if (!next) {
+      if (next) history.resume();
+      else {
+        scrollPosition.current = log.current?.scrollTop ?? 0;
         stop();
       }
-      follow.current = true;
       setOpen(next);
     }}>
       <D.Trigger className={floating ? "btn primary aiFloat" : "btn light aiLaunch"}
@@ -314,7 +311,8 @@ export default function Assistant({ chat, send, floating = false, refresh }: {
       </D.Trigger>
       <D.Portal>
         <D.Content className="aiDrawer" onInteractOutside={e => e.preventDefault()} onOpenAutoFocus={(e) => {
-          if (log.current && turns.length) log.current.scrollTop = log.current.scrollHeight;
+          if (log.current && turns.length && !history.rows)
+            log.current.scrollTop = follow.current ? log.current.scrollHeight : scrollPosition.current;
           if (window.matchMedia("(pointer: coarse)").matches) {
             e.preventDefault();
             log.current?.focus();

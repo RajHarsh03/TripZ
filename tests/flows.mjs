@@ -739,11 +739,8 @@ try {
     if (req.method() === "GET" && new URL(req.url()).pathname.startsWith("/api/ai/history")) historyReads++;
   });
   await click("Plan with AI");
-  await expect(modal.getByRole("button", {name:"Plan a day-by-day itinerary"})).toBeVisible();
-  expect(historyReads).toBe(0);
-  await click("Recent chats", modal);
-  await click("is trip me itinerary add kro", modal);
   await see("Sunset walk");
+  expect(historyReads).toBe(1);
   await click("Lower costs", modal);
   await expect(modal.getByRole("alert")).toContainText("Add activities or discard the plan");
   await expect(modal.getByLabel("Travel question")).toHaveValue("");
@@ -754,6 +751,8 @@ try {
   await click("Discard plan", modal);
   await click("Close assistant");
   await click("Plan with AI");
+  await expect(modal.getByText(/Plan discarded/)).toBeInViewport();
+  await click("New chat", modal);
   await expect(modal.getByRole("button", {name:"Plan a day-by-day itinerary"})).toBeVisible();
   await click("Recent chats", modal);
   await click("is trip me itinerary add kro", modal);
