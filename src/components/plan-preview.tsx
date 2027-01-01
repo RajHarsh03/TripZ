@@ -41,7 +41,6 @@ export async function generatePlan(send: Send, trip: TripDraft, preferences: str
 export function planError(error: unknown) {
   const status = error instanceof UserError ? error.status : undefined;
   if (status === 404) return "Itinerary planning is unavailable right now. Please try again later.";
-  if (status === 429) return "Too many requests. Wait a minute and try again.";
   if (status === 422) return "The suggested times didn’t fit the trip. Please generate another plan.";
   if (error instanceof UserError && status !== undefined && status < 500) return error.message;
   return "The travel assistant couldn’t finish the itinerary. Please try again.";

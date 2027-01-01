@@ -107,7 +107,10 @@ export function transport(session: Session) {
         ({ question, answer: read ? "Displayed trip information: " + read.topic : draft ? "Proposed trip: " + JSON.stringify(draft) :
           action ? ("Proposed for review: " + JSON.stringify(action)).slice(0, 3000) : answer.slice(0, 3000) })),
     } }, signal);
-    if (response.status === 429) throw new UserError("Too many messages. Try again in a minute.");
+    if (response.status === 429) {
+      const data = await response.json().catch(() => null);
+      throw requestError(429, data?.error, path);
+    }
     if (!response.ok || !response.body) throw requestError(response.status, null, path);
     const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
     let buffer = "";

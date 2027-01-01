@@ -2187,7 +2187,7 @@ label.picker {
 @media (max-height: 550px) {
   .aiDrawer .aiBottom { padding-block: 6px; }
   .aiBottom form textarea { height: 32px; }
-  .aiBottom > p:not([role]) { display: none; }
+  .aiBottom > p:not([role]) { margin-top: 5px; font-size: 11px; }
 }
 .aiBottom { border-top: 1px solid var(--line); }
 .aiBottom form {

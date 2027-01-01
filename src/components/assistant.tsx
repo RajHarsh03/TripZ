@@ -1,4 +1,5 @@
 import * as D from "@radix-ui/react-dialog";
+import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft, ArrowUp, ArrowUpRight, Backpack, CalendarDays, Compass, History, Plus, Sparkles, Square, X } from "lucide-react";
 import { RecentChats, useChatHistory } from "./chat-history";
 import { useEffect, useRef, useState } from "react";
@@ -38,6 +39,13 @@ export default function Assistant({ chat, send, floating = false, refresh }: {
   const [pending, setPending] = useState<Turn | null>(null);
   const [error, setError] = useState("");
   const [open, setOpen] = useState(false);
+  const quota = useQuery({
+    queryKey: ["aiUsage", app.user.id],
+    queryFn: () => send<{ remaining: number; limit: number }>({ path: "/ai/usage" }),
+    enabled: open,
+    retry: false,
+    staleTime: 0,
+  });
   const [planning, setPlanning] = useState("");
   const [submitted, setSubmitted] = useState("");
   const [proposal, setProposal] = useState<Plan | null>(null);
@@ -167,6 +175,7 @@ export default function Assistant({ chat, send, floating = false, refresh }: {
       if (preferences) setDraft(preferences);
       setError(planError(e));
     } finally {
+      void quota.refetch();
       setSubmitted("");
       setBusy(null);
     }
@@ -230,6 +239,7 @@ export default function Assistant({ chat, send, floating = false, refresh }: {
       ready = true;
       if (active.current === controller && answer) setPending({ question, answer });
     });
+    const needsChat = !denied && !promptForPlan && !lookup && !edit;
     try {
       if (denied || (promptForPlan && trip)) {
         await minimum;
@@ -277,6 +287,7 @@ export default function Assistant({ chat, send, floating = false, refresh }: {
       setDraft(question);
       setError(e instanceof UserError ? e.message : "Couldn’t finish the reply. Please try again.");
     } finally {
+      if (needsChat) void quota.refetch();
       if (active.current === controller) {
         active.current = null;
         setPending(null);
@@ -443,7 +454,9 @@ export default function Assistant({ chat, send, floating = false, refresh }: {
                 <Button key="send" type="submit" aria-label="Send message" disabled={!!busy || !draft.trim()}><ArrowUp /></Button>}
             </form>
             </>}
-            <D.Description>{history.rows ? "Private chats and unsaved plans are automatically deleted after 7 days of inactivity." : "Double-check the details before you save."}</D.Description>
+            <D.Description>{history.rows ? "Private chats and unsaved plans are automatically deleted after 7 days of inactivity." :
+              quota.data ? `${quota.data.remaining} of ${quota.data.limit} AI requests left · Resets at midnight IST` :
+              "Double-check the details before you save."}</D.Description>
           </div>
         </D.Content>
       </D.Portal>
