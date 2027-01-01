@@ -34,6 +34,7 @@ export function cleanupChats() {
 }
 
 history.use(async (r, s, next) => {
+  s.set("Cache-Control", "private, no-store");
   const userId = id.parse(s.locals.user.id);
   const tripId = r.query.trip === undefined ? null : id.parse(r.query.trip);
   if (tripId) {

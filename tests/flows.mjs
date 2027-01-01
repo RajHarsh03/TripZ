@@ -647,6 +647,33 @@ try {
   await expect(modal.getByText(/₹40,000/)).toBeVisible();
   await click("Discard", modal);
   await see("Draft discarded.");
+  await click("Recent chats", modal);
+  await click("Delete Create a new trip", modal);
+  const deleting = p.waitForRequest(req => req.method() === "DELETE" && req.url().includes("/api/ai/history/"));
+  const releaseDelete = Promise.withResolvers();
+  await p.route("**/api/ai/history/*", async route => {
+    if (route.request().method() === "DELETE") {
+      await releaseDelete.promise;
+    }
+    await route.continue();
+  });
+  await click("Delete", modal);
+  await deleting;
+  await click("Close assistant");
+  await click("Plan with AI");
+  releaseDelete.resolve();
+  await expect(modal.getByText("Where to next?")).toBeVisible();
+  await p.unroute("**/api/ai/history/*");
+  await click("Recent chats", modal);
+  await see("No saved chats yet.");
+  await click("Back to chat", modal);
+  await expect(modal.getByText("Where to next?")).toBeVisible();
+  await click("Close assistant");
+  await p.reload();
+  await click("Plan with AI");
+  await expect(modal.getByText("Where to next?")).toBeVisible();
+  await expect(modal.getByRole("alert")).toHaveCount(0);
+  console.log("PASS deleted chat stays cleared after slow delete, back, reopen and refresh");
   await field("Travel question", "Create Goa trip");
   await click("Send message");
   await see("Coast");

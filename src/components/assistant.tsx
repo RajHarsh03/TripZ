@@ -314,6 +314,7 @@ export default function Assistant({ chat, send, floating = false, refresh }: {
       if (next) history.resume();
       else {
         scrollPosition.current = log.current?.scrollTop ?? 0;
+        history.back();
         stop();
       }
       setOpen(next);

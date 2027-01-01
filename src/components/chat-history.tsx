@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Pencil, Trash2 } from "lucide-react";
 import type { Turn } from "@/client/transport";
+import { UserError } from "@/shared/user-error";
 import type { Plan, Send } from "./plan-preview";
 import { Button } from "./ui";
 
@@ -22,6 +23,7 @@ export function useChatHistory(send: Send, userId: string, tripId: string | unde
   const current = useRef({ id: "", revision: 0 });
   const previous = useRef("");
   const queue = useRef(Promise.resolve());
+  const viewingList = useRef(false);
   const [loading, setLoading] = useState(false);
   const [rows, setRows] = useState<Summary[] | null>(null);
   const [error, setError] = useState("");
@@ -44,13 +46,18 @@ export function useChatHistory(send: Send, userId: string, tripId: string | unde
     } catch { /* Start fresh without session storage. */ }
   }
 
+  function back() {
+    viewingList.current = false;
+    setRows(null);
+  }
+
   function select(chat?: Stored) {
     remember(chat?.id);
     current.current = { id: chat?.id ?? "", revision: chat?.revision ?? 0 };
     const data = chat?.content;
     previous.current = data ? JSON.stringify({ turns: data.turns, planning: data.planning,
       proposal: data.proposal, version: data.version, notice: data.notice }) : "";
-    setRows(null);
+    back();
     setError("");
     restore(chat?.content);
   }
@@ -97,16 +104,25 @@ export function useChatHistory(send: Send, userId: string, tripId: string | unde
   function load(id: string) {
     return run(async () => {
       const path = base + "/" + id + scope;
-      const result = await send<{ chat: Stored | null }>({ path });
+      const result = await send<{ chat: Stored | null }>({ path }).catch(error => {
+        if (error instanceof UserError && error.status === 404) return { chat: null };
+        throw error;
+      });
+      if (!result.chat && current.current.id && current.current.id !== id) {
+        setRows(items => items?.filter(item => item.id !== id) ?? null);
+        return;
+      }
       select(result.chat ?? undefined);
     });
   }
 
   function list(append = false) {
+    viewingList.current = true;
     return run(async () => {
       const before = append && rows ? rows : [];
       const path = base + scope + (scope ? "&" : "?") + "offset=" + before.length;
       const page = await send<Summary[]>({ path });
+      if (!viewingList.current) return;
       setMore(page.length === 30);
       setRows([...before, ...page]);
     });
@@ -114,14 +130,19 @@ export function useChatHistory(send: Send, userId: string, tripId: string | unde
 
   function change(id: string, title?: string) {
     return run(async () => {
-      await send({ path: base + "/" + id + scope, method: title ? "PATCH" : "DELETE",
-        body: title ? { title } : undefined });
-      if (!title && id === current.current.id) select();
-      setRows((rows ?? []).flatMap(row => row.id !== id ? [row] : title ? [{ ...row, title }] : []));
+      try {
+        await send({ path: base + "/" + id + scope, method: title ? "PATCH" : "DELETE",
+          body: title ? { title } : undefined });
+      } catch (error) {
+        if (title || !(error instanceof UserError && error.status === 404)) throw error;
+      }
+      if (!title && id === current.current.id) return select();
+      if (!viewingList.current) return;
+      setRows(items => items?.flatMap(row => row.id !== id ? [row] : title ? [{ ...row, title }] : []) ?? null);
     });
   }
 
-  return { rows, loading, error, more, list, load, change, resume, back: () => setRows(null),
+  return { rows, loading, error, more, list, load, change, resume, back,
     fresh: () => select(), retry: () => {
       if (error.startsWith("Chat not saved")) {
         previous.current = "";
