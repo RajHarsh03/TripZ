@@ -5,6 +5,7 @@ import { RecentChats, useChatHistory } from "./chat-history";
 import { useEffect, useRef, useState } from "react";
 import type { transport, Turn } from "@/client/transport";
 import { UserError } from "@/shared/user-error";
+import { formatReply, isHinglish } from "@/shared/chat-text";
 import { Wordmark } from "./brand";
 import Flight from "@/app/flight";
 import { Button } from "./ui";
@@ -47,9 +48,9 @@ export default function Assistant({ chat, send, floating = false, refresh }: {
     staleTime: 0,
   });
   const [planning, setPlanning] = useState("");
-  const [submitted, setSubmitted] = useState("");
   const available = trip && planning.toLowerCase() === freeDaysPrompt.toLowerCase()
     ? freeDates(trip) : undefined;
+  const [submitted, setSubmitted] = useState("");
   const [proposal, setProposal] = useState<Plan | null>(null);
   const [busy, setBusy] = useState<"planning" | "saving" | null>(null);
   const [notice, setNotice] = useState("");
@@ -179,7 +180,8 @@ export default function Assistant({ chat, send, floating = false, refresh }: {
       setProposal(result.plan);
       setNotice(result.notice);
       if (preferences) setTurns(previous => [...previous, {
-        question: preferences, answer: "Here’s your suggested itinerary for " + context.place + "."
+        question: preferences, answer: isHinglish(preferences) ? context.place + " ke liye ye itinerary suggest ki hai." :
+          "Here’s your suggested itinerary for " + context.place + "."
       }]);
     } catch (e) {
       if (preferences) setDraft(preferences);
@@ -255,7 +257,8 @@ export default function Assistant({ chat, send, floating = false, refresh }: {
         await minimum;
         if (controller.signal.aborted) return;
         if (promptForPlan) setPlanning(question);
-        setTurns([...turns, { question, answer: denied ? privateReply :
+        setTurns([...turns, { question, answer: denied ? privateReply : isHinglish(question) ?
+          `${trip?.place} mein kya karna pasand karoge? Apne interests, favourite places ya travel pace batao.` :
           `What would you like to do in ${trip?.place}? Send your interests, must-see places or preferred pace to start planning.` }]);
         return;
       }
@@ -373,8 +376,9 @@ export default function Assistant({ chat, send, floating = false, refresh }: {
                   <strong className="aiSender">{app.user.name}</strong>
                   <p>{question}</p>
                   <strong><Sparkles size={15} /> TripZ AI</strong>
-                  <div>{trip && turns[i]?.read ? tripAnswer(trip, turns[i].read!) :
-                    answer || (!draft && !action && i === turns.length &&
+                  <div>{trip && turns[i]?.read ? tripAnswer(trip, turns[i].read!, new Date(), isHinglish(question)) :
+                    answer === privateReply && isHinglish(question) ? "Main sirf aapki financial details aur allowed trip totals dikha sakta hoon." :
+                    formatReply(answer) || (!draft && !action && i === turns.length &&
                       <span className="aiThinking" role="status">TripZ is thinking<span>...</span></span>)}</div>
                   {trip && action && (i === turns.length - 1 ?
                     <ActionCard key={i} action={action} disabled={!!busy || !!pending || !!app.modal.kind}

@@ -116,18 +116,19 @@ export function quickLookup(text: string, trip: Trip): Lookup | undefined {
   }
 }
 
-export function tripAnswer(t: Trip, query: Lookup, now = new Date()) {
+export function tripAnswer(t: Trip, query: Lookup, now = new Date(), hinglish = false) {
+  const say = (en: string, hi: string) => hinglish ? hi : en;
   const me = t.myMemberId;
   const s = t.summary;
   const member = t.members.find(m => m.id === me);
   if (!me || !member || !s) return "Refresh the trip to see your details.";
   const owner = member.role === "Owner";
-  const name = (id: string) => id === me ? "You" : t.members.find(m => m.id === id)?.name ?? "Former member";
+  const name = (id: string) => id === me ? say("You", "Aap") : t.members.find(m => m.id === id)?.name ?? "Former member";
   const remaining = t.budget - s.spent;
   const budget = [
-    t.budget ? "Trip budget: " + money(t.budget) : "No budget set.",
-    owner && "Spent: " + money(s.spent),
-    owner && t.budget > 0 && money(Math.abs(remaining)) + (remaining < 0 ? " over budget" : " remaining"),
+    t.budget ? say("Trip budget: ", "Trip ka budget: ") + money(t.budget) : say("No budget set.", "Budget set nahi hai."),
+    owner && say("Spent: ", "Ab tak ka kharcha: ") + money(s.spent),
+    owner && t.budget > 0 && money(Math.abs(remaining)) + (remaining < 0 ? say(" over budget", " budget se zyada") : say(" remaining", " bache hain")),
   ].filter(Boolean).join("\n");
   const tasks = t.lists.flatMap(l => l.items.filter(i => !i.done && (!i.who || i.who === me))
     .map(i => l.title + " · " + i.title));
@@ -141,16 +142,16 @@ export function tripAnswer(t: Trip, query: Lookup, now = new Date()) {
   const personalBalance = () => {
     const net = s.net[me] ?? 0;
     const lines = query.topic === "repayments" ? [
-      "Net balance: " + money(Math.abs(net)) + (net > 0 ? " to receive" : net < 0 ? " to pay" : ""),
+      say("Net balance: ", "Aapka balance: ") + money(Math.abs(net)) + (net > 0 ? say(" to receive", " milne hain") : net < 0 ? say(" to pay", " dene hain") : ""),
     ] : [];
     const transfers = [...s.suggestions.map(p => ({ ...p, pending: false })),
       ...t.payments.filter(p => p.state === "Pending").map(p => ({ ...p, pending: true }))];
     const mine = transfers.filter(p => query.topic === "pay" ? p.from === me :
       query.topic === "receive" ? p.to === me : p.from === me || p.to === me);
-    if (!mine.length && query.topic === "pay") return "Nothing to pay.";
-    if (!mine.length && query.topic === "receive") return "Nothing to receive.";
+    if (!mine.length && query.topic === "pay") return say("Nothing to pay.", "Aapko kuch nahi dena hai.");
+    if (!mine.length && query.topic === "receive") return say("Nothing to receive.", "Aapko kuch nahi milna hai.");
     for (const p of mine) {
-      const direction = p.pending ? "Awaiting confirmation" : p.from === me ? "Pay" : "Receive";
+      const direction = p.pending ? say("Awaiting confirmation", "Confirmation baaki hai") : p.from === me ? say("Pay", "Dena hai") : say("Receive", "Milna hai");
       lines.push("• " + direction + ": " + name(p.from) + " → " + name(p.to) + " · " + money(p.amount));
     }
     return lines.join("\n");
@@ -180,7 +181,6 @@ export function tripAnswer(t: Trip, query: Lookup, now = new Date()) {
       name(m.id) + " · " + money((paid ? s.paid : s.owed)[m.id] ?? 0)));
   }
   switch (query.topic) {
-    case "budget": return budget;
     case "readiness": return [
       "Departure · " + fmt(t.start, true),
       tasks.length ? tasks.length + " pending tasks. Start with " + tasks[0] + "." : "No pending checklist items.",
@@ -196,10 +196,11 @@ export function tripAnswer(t: Trip, query: Lookup, now = new Date()) {
         ? "Aim for up to " + money(Math.floor(remaining / days)) + " per day across the group. Set aside unpaid bookings first."
         : "Pause optional spending and choose free activities for the remaining days.");
     }
-    case "share": return "Your share: " + money(s.owed[me] ?? 0);
-    case "paid": return "You paid for expenses: " + money(s.paid[me] ?? 0);
+    case "budget": return budget;
+    case "share": return say("Your share: ", "Aapka hissa: ") + money(s.owed[me] ?? 0);
+    case "paid": return say("You paid for expenses: ", "Aapne pay kiya: ") + money(s.paid[me] ?? 0);
     case "spending":
-      return (owner ? "Spent: " : "Your shared bills: ") + money(s.spent) + (Object.keys(s.byCategory).length ? "\n\n" + list("By category", Object.entries(s.byCategory)
+      return (owner ? say("Spent: ", "Total kharcha: ") : say("Your shared bills: ", "Aapke shared bills: ")) + money(s.spent) + (Object.keys(s.byCategory).length ? "\n\n" + list(say("By category", "Category ke hisaab se"), Object.entries(s.byCategory)
         .sort((a,b) => b[1] - a[1]).map(([key,value]) => key + ": " + money(value))) : "");
     case "pay":
     case "receive":
@@ -208,15 +209,15 @@ export function tripAnswer(t: Trip, query: Lookup, now = new Date()) {
       const date = query.date;
       if (date && (date < t.start || date > t.end)) return fmt(date,true) + " is outside your trip (" + range(t) + ").";
       const rows = t.activities.filter(a => !date || a.date === date);
-      const title = (date ? fmt(date, true) : "Itinerary") + " · " + t.zone;
+      const title = (date ? fmt(date, true) : say("Itinerary", "Aapka plan")) + " · " + t.zone;
       return list(title, rows.length ? rows.map(a => (date ? "" : fmt(a.date) + " · ") +
-        a.start + "–" + a.end + " " + a.title + (a.location ? " · " + a.location : "")) : ["No activities scheduled."]);
+        a.start + "–" + a.end + " " + a.title + (a.location ? " · " + a.location : "")) : [say("No activities scheduled.", "Koi activity plan nahi hui hai.")]);
     }
-    case "checklist": return tasks.length ? list("Your pending items (" + tasks.length + ")", tasks) : "No pending checklist items for you.";
-    case "polls": return polls.length ? list("Waiting for your vote", polls.map(p => p.question)) : "No polls waiting for your vote.";
-    case "bookings": return bookings.length ? list("Current and upcoming bookings · " + t.zone, bookings.map(b =>
+    case "checklist": return tasks.length ? list(say("Your pending items (", "Aapke pending items (") + tasks.length + ")", tasks) : say("No pending checklist items for you.", "Aapki checklist mein kuch pending nahi hai.");
+    case "polls": return polls.length ? list(say("Waiting for your vote", "In polls mein aapka vote baaki hai"), polls.map(p => p.question)) : say("No polls waiting for your vote.", "Aapka koi vote pending nahi hai.");
+    case "bookings": return bookings.length ? list(say("Current and upcoming bookings · ", "Aapki current aur upcoming bookings · ") + t.zone, bookings.map(b =>
       b.type + " · " + b.title + " · " + b.status + "\n" + line(b.start) + " – " + line(b.end)))
-      : "No current or upcoming " + (query.bookingType?.toLowerCase() ?? "trip") + " bookings.";
+      : say("No current or upcoming " + (query.bookingType?.toLowerCase() ?? "trip") + " bookings.", "Koi current ya upcoming " + (query.bookingType ?? "trip") + " booking nahi hai.");
     case "summary": return [t.title + " · " + t.place, range(t) + " · " + t.members.length + " travelers", "", budget, "",
       "Activities: " + t.activities.length,
       ...(bookings.length ? ["Current and upcoming bookings: " + bookings.length] : []),

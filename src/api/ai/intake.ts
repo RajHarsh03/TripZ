@@ -42,25 +42,24 @@ const details = z.strictObject({
   preferences: z.string().trim().max(300).optional(),
 });
 
-export function reviewDetails(raw: string) {
-  const { place, start, end, days, budget, zone, language, preferences } = details.parse(JSON.parse(raw));
-  const hindi = language === "Hindi";
+export function reviewDetails(raw: string, hinglish: boolean) {
+  const { place, start, end, days, budget, zone, preferences } = details.parse(JSON.parse(raw));
   const missing = [];
-  if (!place) missing.push(hindi ? "जगह" : "destination");
-  if (!start) missing.push(hindi ? "शुरुआत की तारीख" : "start date");
-  if (!end && !days) missing.push(hindi ? "कितने दिन" : "end date or duration");
-  if (!budget) missing.push(hindi ? "कुल बजट (₹)" : "total budget (₹)");
-  if (place && !zones.includes(zone)) missing.push(hindi ? "समय क्षेत्र" : "time zone");
+  if (!place) missing.push("destination");
+  if (!start) missing.push("start date");
+  if (!end && !days) missing.push("end date or duration");
+  if (!budget) missing.push("total budget (₹)");
+  if (place && !zones.includes(zone)) missing.push("time zone");
   if (missing.length) {
     const fields = missing.join(", ");
-    return { reply: hindi ? "ये जानकारी बताएं — " + fields : language === "Hinglish"
+    return { reply: hinglish
       ? "Trip ke liye bas ye details batao — " + fields : "Please share your " + fields + "." };
   }
   const last = new Date(start);
   last.setUTCDate(last.getUTCDate() + days - 1);
   const calculated = last.toISOString().slice(0, 10);
   if (end && (end < start || (days && end !== calculated)))
-    return { reply: "The dates don’t match. What are the exact start and end dates?" };
+    return { reply: hinglish ? "Dates match nahi ho rahi hain. Exact start aur end dates batao." : "The dates don’t match. What are the exact start and end dates?" };
   const draft = tripDraft.parse({
     title: place.length <= 65 ? place + " Trip" : place.slice(0, 70),
     place, start, end: end || calculated, budget, zone,
