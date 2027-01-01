@@ -7,10 +7,10 @@ const generated = z.strictObject({
 });
 
 export async function planDays(ai: GoogleGenAI, model: string,
-  { trip, offset, preferences, occupied }: z.infer<typeof planRequest>, signal: AbortSignal) {
-  const count = Math.min(10, dayCount(trip) - offset);
-  const dates = Array.from({length: count}, (_, i) =>
+  { trip, offset, preferences, occupied, dates: selected }: z.infer<typeof planRequest>, signal: AbortSignal) {
+  const dates = selected ?? Array.from({length: Math.min(10, dayCount(trip) - offset)}, (_, i) =>
     new Date(Date.parse(trip.start) + (offset + i) * 86400000).toISOString().slice(0, 10));
+  const count = dates.length;
   const generate = () => ai.models.generateContent({
     model,
     contents: JSON.stringify({ place: trip.place, zone: trip.zone, dates, preferences, occupied,
