@@ -4,13 +4,14 @@ import { ArrowLeft, ArrowUp, ArrowUpRight, Backpack, CalendarDays, Compass, Hist
 import { RecentChats, useChatHistory } from "./chat-history";
 import { useEffect, useRef, useState } from "react";
 import type { transport, Turn } from "@/client/transport";
-import { UserError } from "@/shared/user-error";
+import { dailyLimitMessage, minuteLimitMessage, UserError } from "@/shared/user-error";
+import { groupExpense } from "@/shared/action-draft";
 import { formatReply, isHinglish } from "@/shared/chat-text";
 import { Wordmark } from "./brand";
 import Flight from "@/app/flight";
 import { Button } from "./ui";
 import { useApp } from "@/client/context";
-import { fmt, money, paise } from "@/shared/model";
+import { fmt, money, paise, today } from "@/shared/model";
 import { freeDates, tripContext } from "@/shared/itinerary";
 import { freeDaysPrompt, privateReply, privateRequest, quickLookup, tripAnswer, tripSuggestions } from "@/shared/trip-answers";
 import { editIntent, requestsEdit } from "@/shared/edit-intent";
@@ -41,12 +42,15 @@ export default function Assistant({ chat, send, floating = false, refresh }: {
   const [error, setError] = useState("");
   const [open, setOpen] = useState(false);
   const quota = useQuery({
-    queryKey: ["aiUsage", app.user.id],
+    queryKey: ["aiUsage", app.user.id, today("Asia/Kolkata")],
     queryFn: () => send<{ remaining: number; limit: number }>({ path: "/ai/usage" }),
     enabled: open,
     retry: false,
     staleTime: 0,
   });
+  const exhausted = quota.data?.remaining === 0;
+  const visibleError = exhausted && error === minuteLimitMessage ? dailyLimitMessage
+    : error === dailyLimitMessage && quota.data && !exhausted && !quota.isFetching ? "" : error;
   const [planning, setPlanning] = useState("");
   const available = trip && planning.toLowerCase() === freeDaysPrompt.toLowerCase()
     ? freeDates(trip) : undefined;
@@ -142,7 +146,7 @@ export default function Assistant({ chat, send, floating = false, refresh }: {
         if (!trip) setCreated(id);
       });
     } catch (e) {
-      setError(e instanceof UserError ? e.message : "Couldn’t save this draft. Please try again.");
+      setError(e instanceof UserError ? e.message : "Couldn’t save draft.");
     } finally {
       setBusy(null);
     }
@@ -161,6 +165,7 @@ export default function Assistant({ chat, send, floating = false, refresh }: {
     const context = trip ? tripContext(trip) : tripDraft;
     if (!context || (trip && !app.edit) || busy || pending) return;
     if (available && offset >= available.length) return setError("No more free days left on this trip.");
+    if (exhausted) return setError(dailyLimitMessage);
     if (offset && trip && version !== trip.version) return setError("The trip changed. Regenerate the itinerary.");
     setBusy("planning");
     setError("");
@@ -202,7 +207,7 @@ export default function Assistant({ chat, send, floating = false, refresh }: {
       await app.change("Activities added", "plan/activities", proposal.days);
       finishPlan("Activities added to your itinerary.");
     } catch (e) {
-      setError(e instanceof UserError && e.status !== 404 ? e.message : "Couldn’t save these activities. Please try again.");
+      setError(e instanceof UserError && e.status !== 404 ? e.message : "Couldn’t save activities.");
     } finally {
       setBusy(null);
     }
@@ -238,6 +243,11 @@ export default function Assistant({ chat, send, floating = false, refresh }: {
     const promptForPlan = !denied && !editOnly && !lookup && !newTopic && !single && trip && app.edit &&
       /itiner|itern|day.by.day|day.wise|daily plan|^plan my free days$|यात्रा कार्यक्रम|दिनवार/i.test(question) &&
       !/\b(show|view|explain|cancel|delete|remove|don't|mat|dikhao)\b/i.test(question);
+    const needsChat = !denied && !promptForPlan && !lookup && !edit;
+    if (needsChat && exhausted && !(trip && groupExpense(question, today(trip.zone)))) {
+      setDraft(question);
+      return setError(dailyLimitMessage);
+    }
     const controller = new AbortController();
     active.current = controller;
     follow.current = true;
@@ -251,7 +261,6 @@ export default function Assistant({ chat, send, floating = false, refresh }: {
       ready = true;
       if (active.current === controller && answer) setPending({ question, answer });
     });
-    const needsChat = !denied && !promptForPlan && !lookup && !edit;
     try {
       if (denied || (promptForPlan && trip)) {
         await minimum;
@@ -298,7 +307,7 @@ export default function Assistant({ chat, send, floating = false, refresh }: {
     } catch (e) {
       if (controller.signal.aborted) return;
       setDraft(question);
-      setError(e instanceof UserError ? e.message : "Couldn’t finish the reply. Please try again.");
+      setError(e instanceof UserError ? e.message : "Something went wrong.");
     } finally {
       if (needsChat) void quota.refetch();
       if (active.current === controller) {
@@ -437,7 +446,7 @@ export default function Assistant({ chat, send, floating = false, refresh }: {
           <div className="aiBottom">
             {history.error && <div role="alert">{history.error} <button onClick={history.retry}>Retry</button></div>}
             {!history.rows && !history.loading && <>
-            {error && <p role="alert">{error}</p>}
+            {visibleError && <p role="alert">{visibleError}</p>}
             {busy && <p role="status">{busy === "saving" ? "Saving…" : "Building your itinerary from your preferences…"}</p>}
             {tripDraft && !busy && !pending && <div className="aiChoices">
               <Button variant="ghost" onClick={() => resolveDraft("Draft discarded.")}>Discard</Button>
