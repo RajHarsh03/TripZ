@@ -1,6 +1,9 @@
 import { afterEach, expect, test, vi } from "vitest";
 import request from "supertest";
 import { application } from "../src/api/app";
+import { HttpError } from "../src/api/core";
+import { reserveRequest } from "../src/api/ai/usage";
+vi.mock("../src/api/ai/usage", () => ({ reserveRequest: vi.fn(), usage: vi.fn() }));
 import { actionDraft, expensePeople, expensePreview } from "../src/shared/action-draft";
 import { privateRequest, quickLookup } from "../src/shared/trip-answers";
 
@@ -63,7 +66,25 @@ function client() {
 
 afterEach(() => {
   vi.unstubAllEnvs();
+  vi.mocked(reserveRequest).mockReset();
   generate.mockReset();
+});
+
+test("exhausted quota blocks both chat modes and plans before generation", async () => {
+  vi.stubEnv("GEMINI_API_KEY", "test");
+  const api = client();
+  const trip = { title: "Coast", place: "Goa", start: "2027-01-31", end: "2027-02-01",
+    budget: "4000", zone: "Asia/Kolkata" };
+  vi.mocked(reserveRequest).mockRejectedValue(new HttpError(429, "Daily AI limit reached"));
+  for (const accept of ["application/json", "application/x-ndjson"])
+    await api.post(path).set("Authorization", "Bearer a").set("Accept", accept)
+      .send({ message: "Goa" }).expect(429, { error: "Daily AI limit reached" });
+  await api.post("/api/ai/itinerary").set("Authorization", "Bearer a")
+    .send({ trip, preferences: "Beaches", offset: 0 }).expect(429, { error: "Daily AI limit reached" });
+  await api.post(path).set("Authorization", "Bearer a").set("Accept", "application/x-ndjson")
+    .send({ currentTrip: trip, message: "Flight booking confirmed mark karo" }).expect(200);
+  expect(reserveRequest).toHaveBeenCalledTimes(3);
+  expect(generate).not.toHaveBeenCalled();
 });
 
 test("rejects anonymous, cross-origin and non-text requests before generation", async () => {
@@ -326,4 +347,5 @@ test("itinerary dates come from the trip and overlapping stops are rejected", as
   generate.mockResolvedValue({text: JSON.stringify({days: [[stop,stop]]})});
   await plan(1).expect(422);
   expect(generate).toHaveBeenCalledTimes(5);
+  expect(reserveRequest).toHaveBeenCalledTimes(3);
 });

@@ -5,11 +5,38 @@ import request from "supertest";
 import { db } from "../src/api/core";
 import { application } from "../src/api/app";
 import { cleanupChats } from "../src/api/ai/history";
+import { reserveRequest, usage } from "../src/api/ai/usage";
 describe.runIf(
   process.env.TRIPZ_EPHEMERAL === "1" &&
     new URL(process.env.NEON_DATABASE_URL || "http://invalid").hostname ===
       "127.0.0.1",
 )("PostgreSQL", () => {
+  test("AI quota is atomic, isolated by account and resets on the next IST day", async () => {
+    vi.stubEnv("AI_DAILY_LIMIT", "2");
+    try {
+      const [a, b] = await Promise.all(["quota-a", "quota-b"].map(name =>
+        db.user.create({ data: { name, clerkId: name, email: name + "@example.com" } })));
+      const client = request(application([(_, s, next) => {
+        s.locals.user = a;
+        next();
+      }], "http://127.0.0.1:3010"));
+      const read = () => client.get("/api/ai/usage").set("Authorization", "Bearer fixture");
+      await client.get("/api/ai/usage").expect(401);
+      await read().expect(200, { limit: 2, remaining: 2 });
+      const results = await Promise.allSettled(Array.from({ length: 6 }, () => reserveRequest(a.id)));
+      expect(results.filter(r => r.status === "fulfilled")).toHaveLength(2);
+      await expect(reserveRequest(a.id)).rejects.toMatchObject({ status: 429 });
+      await read().expect(200, { limit: 2, remaining: 0 });
+      expect(await usage(b.id)).toEqual({ limit: 2, remaining: 2 });
+      await db.$executeRaw`UPDATE ai_usage SET day = day - 1 WHERE "userId" = ${a.id}::uuid`;
+      await read().expect(200, { limit: 2, remaining: 2 });
+      await reserveRequest(a.id);
+      await read().expect(200, { limit: 2, remaining: 1 });
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   test("migration and health", async () => {
     const http = request(
       application([(_r, s) => s.sendStatus(401)], "http://127.0.0.1:3010"),
