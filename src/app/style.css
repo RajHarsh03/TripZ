@@ -2047,3 +2047,216 @@ label.picker {
   .inviteActions .btn { width: 100%; }
   .inviteActions { flex-direction: column-reverse; }
 }
+
+/* TripZ assistant */
+.aiDraft {
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 18px;
+  margin-top: 10px;
+  font-size: 14px;
+  color: var(--muted);
+}
+.aiDraft small { color: #a44114; font-weight: 700; }
+.aiDraft h3 { margin: 8px 0 4px; color: var(--ink); }
+.aiDraft .btn { margin-top: 16px; color: var(--ink); width: 100%; }
+.aiDraft .aiChoices { justify-content: flex-end; margin-bottom: 0; }
+.aiDraft .aiChoices .btn { width: auto; margin: 0; padding-inline: 10px; }
+.aiDraft :is(ul, ol) { padding-left: 20px; }
+.aiDraft ul { list-style: disc; }
+.aiAssignments { min-width: 0; border: 0; padding: 0; }
+.aiAssignments > div { display: grid; gap: 4px; margin-top: 12px; }
+.aiAssignments .choiceTrigger { width: 100%; min-width: 0; }
+.aiDraft ol { list-style: decimal; }
+.aiDraft .between { gap: 12px; padding: 4px 0; }
+.aiCovers { display: flex; overflow-x: auto; padding: 5px; margin-top: 10px; }
+.aiCovers button { flex: 0 0 65px; height: 42px; border-radius: 6px; background-size: cover; }
+.aiLaunch, .aiFloat, .aiHead, .aiTurn strong, .aiIntro button, .aiBottom form {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.aiLaunch svg, .aiTurn strong svg { color: #b44210; }
+.aiFloat.btn {
+  position: fixed;
+  right: 22px;
+  bottom: calc(24px + env(safe-area-inset-bottom));
+  z-index: 15;
+  width: 50px;
+  height: 50px;
+  padding: 0;
+  justify-content: center;
+  border-radius: 50%;
+}
+.aiDrawer {
+  --inset: 22px;
+  position: fixed;
+  right: var(--inset);
+  bottom: calc(var(--inset) + env(safe-area-inset-bottom));
+  z-index: 32;
+  width: min(400px, 100% - 2 * var(--inset));
+  height: min(600px, 80dvh, 100dvh - 2 * var(--inset) - env(safe-area-inset-bottom));
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  overflow: hidden;
+  border: 2px solid #20211e;
+  border-radius: 20px;
+  background: var(--paper);
+  box-shadow: 4px 5px #20211e, 0 12px 36px #20211e20;
+}
+.aiHead, .aiBottom { background: white; padding: 10px 16px; }
+.aiHead { border-bottom: 1px solid var(--line); }
+.aiHead h2 { margin-right: auto; font-size: 21px; }
+.aiHead .btn { padding: 9px; }
+.aiLog {
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 16px;
+  background-image: var(--trip-grid);
+  background-size: var(--trip-grid-size);
+  overflow-wrap: anywhere;
+}
+.aiIntro { margin: 4px auto 0; max-width: 360px; }
+.aiIntro > span {
+  display: grid;
+  place-items: center;
+  width: 54px;
+  height: 54px;
+  background: var(--accent);
+  border: 2px solid;
+  box-shadow: 3px 3px;
+  border-radius: 16px;
+  transform: rotate(-6deg);
+}
+.aiIntro h3 { font-size: 24px; margin: 14px 0 6px; }
+.aiIntro p { color: var(--muted); margin-bottom: 10px; font-size: 14px; }
+.aiIntro button {
+  width: 100%;
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  padding: 15px;
+  margin-top: 10px;
+  font-size: 14px;
+  font-weight: 700;
+  text-align: left;
+}
+.aiIntro button:hover { background: #fff1e6; border-color: var(--accent); }
+.aiIntro button svg:last-child { margin-left: auto; }
+.aiTurn { white-space: pre-wrap; line-height: 1.65; }
+.aiTurn + .aiTurn { margin-top: 26px; }
+.aiTurn p {
+  width: fit-content;
+  max-width: 90%;
+  margin: 0 0 18px auto;
+  padding: 10px 16px;
+  background: #ffdfcc;
+  border-radius: 16px 16px 3px 16px;
+}
+.aiTurn strong { gap: 6px; font-size: 13px; margin-bottom: 6px; }
+.aiTurn .aiSender { justify-content: flex-end; }
+.aiThinking { color: var(--muted); font-size: 14px; }
+.aiThinking span { color: #ec713d; letter-spacing: 2px; font-weight: 700; }
+@media (prefers-reduced-motion: no-preference) {
+  .aiThinking span { display: inline-block; animation: thinkingDots 1.2s steps(3, end) infinite; }
+  @keyframes thinkingDots { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 -33% 0 0); } }
+}
+.aiLog .aiPlan { margin-top: 20px; }
+.aiSuggestions {
+  margin-top: 16px;
+  padding-left: 14px;
+  border-left: 2px solid var(--accent);
+}
+.aiSuggestions button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 40px;
+  text-align: left;
+  font-size: 14px;
+  font-weight: 600;
+}
+.aiSuggestions button + button { border-top: 1px solid var(--line); }
+.aiSuggestions svg { color: var(--muted); }
+.aiSuggestions button:hover { text-decoration: underline; }
+.aiBottom { min-width: 0; }
+.aiBottom form textarea { min-width: 0; flex: 1; }
+@media (max-height: 550px) {
+  .aiDrawer .aiBottom { padding-block: 6px; }
+  .aiBottom form textarea { height: 32px; }
+  .aiBottom > p:not([role]) { display: none; }
+}
+.aiBottom { border-top: 1px solid var(--line); }
+.aiBottom form {
+  border: 1px solid #bdbdb5;
+  border-radius: 15px;
+  padding: 10px 12px;
+}
+.aiBottom form:focus-within { border-color: #cf531b; }
+.aiBottom textarea { border: 0; resize: none; outline: none; padding: 2px; font-size: 16px; }
+.aiBottom .btn { padding: 0; width: 40px; height: 40px; }
+.aiBottom p { font-size: 12px; color: var(--muted); margin-top: 10px; }
+.aiBottom [role=alert] { color: #a12c16; margin: 0 0 12px; font-size: 14px; }
+@media (max-width: 600px) {
+  .aiDrawer { --inset: 12px; }
+  .aiLog, .aiBottom { padding-inline: 12px; }
+  .mainTitle:has(.dashboardTools) { flex-wrap: wrap; }
+  .dashboardTools.row { width: 100%; gap: 10px; flex-wrap: nowrap; }
+  .dashboardTools .btn:not(.icon) { flex: 1; padding-inline: 4px; justify-content: center; gap: 5px; }
+  .dashboardTools .btn svg { width: 16px; }
+}
+
+.planPreview {
+  display: grid;
+  gap: 12px;
+  border-top: 1px solid var(--line);
+  padding-top: 18px;
+}
+.planPreview h3 { font-size: 18px; }
+.planPreview details {
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 12px 14px;
+  overflow-wrap: anywhere;
+}
+.planPreview details > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+.planPreview strong { display: block; }
+.planPreview small, .planPreview [role=status] { color: #a44114; }
+.planPreview p { color: var(--muted); font-size: 13px; }
+.aiPlan.planPreview { border: 0; padding: 0; }
+.aiChoices { display: flex; flex-wrap: wrap; gap: 10px; margin: 14px 0; }
+.aiBottom .aiChoices .btn { width: auto; padding-inline: 12px; }
+.aiBottom .aiChoices { justify-content: flex-end; margin-top: 0; }
+.aiBottom [role=status] { margin: 0 0 10px; }
+
+.aiRecent h3 { font-size: 21px; margin-bottom: 14px; }
+.aiRecent small { display: block; margin: 18px 0 6px; color: var(--muted); }
+.aiRecentRow {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  border-bottom: 1px solid var(--line);
+}
+.aiRecentRow > button:first-child {
+  flex: 1;
+  min-width: 0;
+  padding: 13px 0;
+  text-align: left;
+  overflow-wrap: anywhere;
+  font-weight: 600;
+}
+.aiRecentRow > button:first-child:hover, .aiBottom [role=alert] button { text-decoration: underline; }
+.aiRecentRow .btn { padding: 9px; }
+.aiRecent form { padding-block: 12px; text-align: right; }
+.aiRecent form input, .aiRecent form p { width: 100%; margin-bottom: 10px; text-align: left; }

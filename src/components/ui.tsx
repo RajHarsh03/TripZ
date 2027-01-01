@@ -76,6 +76,7 @@ export function Dialog({
   submit,
   label = "Save changes",
   busyLabel = "Saving…",
+  submitDisabled = false,
 }: {
   title: string;
   children: ReactNode;
@@ -83,6 +84,7 @@ export function Dialog({
   submit?: (d: Fields, form: HTMLFormElement) => void | Promise<void>;
   label?: string;
   busyLabel?: string;
+  submitDisabled?: boolean;
 }) {
   const [err, set] = useState(""),
     [busy, wait] = useState(false);
@@ -121,7 +123,7 @@ export function Dialog({
             }}
             onSubmit={async (e) => {
               e.preventDefault();
-              if (busy || !submit) return;
+              if (busy || submitDisabled || !submit) return;
               wait(true);
               try {
                 const f = e.currentTarget;
@@ -142,7 +144,7 @@ export function Dialog({
                   Cancel
                 </Button>
                 <Button
-                  disabled={busy}
+                  disabled={busy || submitDisabled}
                   type="submit"
                   variant={
                     [

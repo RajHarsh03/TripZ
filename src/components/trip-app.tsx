@@ -1,5 +1,6 @@
 "use client";
 import Footer from "./footer";
+import Assistant from "./assistant";
 import Brand from "./brand";
 import Flight from "@/app/flight";
 import Loading from "@/app/loading";
@@ -402,7 +403,7 @@ function TripApp(session: Session) {
     if (phone) return;
     timer.current = setTimeout(() => setMsg(""), 3800);
   };
-  const open = (kind: string, id?: string, extra?: string) => {
+  const open: State["open"] = (kind, id, extra) => {
     setMsg("");
     setMobileError("");
     draftVersion.current =
@@ -426,6 +427,7 @@ function TripApp(session: Session) {
     body,
     method = "POST",
     file,
+    onChatSaved,
   ) => {
     const path = url.startsWith("/") ? url : "/trips/" + t.id + "/" + url;
     const version = modal.kind ? draftVersion.current : t?.version;
@@ -536,7 +538,8 @@ function TripApp(session: Session) {
           go();
         }
         if (path === "/invites/decline" && modal.id) close();
-        if (path === "/trips" || path === "/invites/accept") go(result.id);
+        if (onChatSaved) onChatSaved(result.id);
+        else if (path === "/trips" || path === "/invites/accept") go(result.id);
         if (method === "DELETE" && path === "/trips/" + tripId) go();
       }
       retry.current.delete(fingerprint);
@@ -546,6 +549,7 @@ function TripApp(session: Session) {
         qc.setQueryData<Trip>(detailKey, (old) =>
           old?.version === version ? t : old,
         );
+      if (onChatSaved || url === "plan/activities") throw e;
       if (!modal.kind || modal.kind === "inbox") toast(userMessage(e), true);
       if (modal.kind && modal.kind !== "inbox") throw e;
     } finally {
@@ -717,9 +721,16 @@ function TripApp(session: Session) {
             </div>
           )}
           {t ? (
-            <Workspace key={t.id} />
+            <>
+              <Workspace key={t.id} />
+              <Assistant key={`assistant-${user.id}-${t.id}`} chat={api.chat} send={api.send} floating
+                refresh={() => current.refetch({ throwOnError: true })} />
+            </>
           ) : (
             <Dashboard
+              key={user.id}
+              send={api.send}
+              chat={api.chat}
               prefetch={(id) => void qc.prefetchQuery(tripQuery(id))}
               trips={data.trips}
               refreshing={trips.isFetching}
@@ -794,6 +805,8 @@ function TripMenu({ trip }: { trip: Trip }) {
 }
 
 function Dashboard({
+  send,
+  chat,
   refresh,
   refreshing,
   prefetch,
@@ -802,6 +815,8 @@ function Dashboard({
   open,
 }: {
   refresh: () => Promise<void>;
+  chat: ReturnType<typeof transport>["chat"];
+  send: ReturnType<typeof transport>["send"];
   refreshing: boolean;
   prefetch: (id: string) => void;
   trips: Trip[];
@@ -837,7 +852,7 @@ function Dashboard({
     <>
       <div className="between mainTitle">
         <h1>My trips</h1>
-        <div className="row">
+        <div className="row dashboardTools">
           <Button
             variant="icon"
             aria-label="Refresh trips"
@@ -847,6 +862,7 @@ function Dashboard({
           >
             <RefreshCw />
           </Button>
+          <Assistant chat={chat} send={send} />
           <Button onClick={() => open("new")}>
             <Plus />
             New trip
