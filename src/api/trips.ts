@@ -6,6 +6,7 @@ import { date, ledger } from "./read";
 import { tripFields } from "../shared/model";
 import { covers } from "../shared/storage";
 import { sendInvitation } from "../shared/mail";
+import { itinerary } from "../shared/itinerary";
 const fields = tripFields
   .extend({
     budget: minor,
@@ -65,11 +66,12 @@ router.get("/trips", async (r, s) => {
   );
 });
 router.post("/trips", async (r, s) => {
-  const fieldsIn = fields.parse(r.body);
+  const { plan, ...values } = z.object({ plan: itinerary.optional() }).passthrough().parse(r.body);
+  const fieldsIn = fields.parse(values);
   const tripId = crypto.randomUUID(),
     actorId = crypto.randomUUID();
   const { title, place, start, end, zone, budget, pic } = fieldsIn;
-  await db.$executeRaw`
+  const create = db.$executeRaw`
     WITH created AS (
       INSERT INTO trips(id,title,place,"start","end",zone,budget,pic,status)
       VALUES(${tripId}::uuid,${title},${place},${start}::date,${end}::date,${zone},${budget},${pic},'active') RETURNING id
@@ -79,6 +81,21 @@ router.post("/trips", async (r, s) => {
     )
     INSERT INTO audit_logs(id,"tripId","actorId",action,entity,target,summary)
     SELECT gen_random_uuid(),"tripId",id,'created','trip',"tripId",'{}'::jsonb FROM owner`;
+  if (plan?.length) {
+    const days = plan.map(({date}) => ({ id: crypto.randomUUID(), tripId, date: new Date(date), title: "" }));
+    requireThat(days.every(day => day.date >= start && day.date <= end), 400, "Check activity dates and times");
+    const activities = plan.flatMap(({stops}, i) => stops.map((stop, position) => ({
+      dayId: days[i].id, position, title: stop.title, location: stop.location,
+      start: new Date("1970-01-01T" + stop.start + ":00Z"),
+      end: new Date("1970-01-01T" + stop.end + ":00Z"),
+      cost: stop.estimate * 100, notes: "",
+    })));
+    await db.$transaction([
+      create, db.day.createMany({ data: days }), db.activity.createMany({ data: activities }),
+    ]);
+  } else {
+    await create;
+  }
   s.json({ id: tripId, version: 1 });
 });
 route(

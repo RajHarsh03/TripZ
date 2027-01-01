@@ -104,9 +104,9 @@ export function route(
           afterCommit(send: () => Promise<void>) { deliver = send; },
         };
         if (!write) return fn(ctx);
-        const financial =
-          method === "post" && ["expenses", "settlements"].includes(entity);
-        const token = financial ? id.parse(r.get("Idempotency-Key")) : null;
+        const needsToken = method === "post" &&
+          (["expenses", "settlements"].includes(entity) || path === "/trips/:trip/plan/activities");
+        const token = needsToken ? id.parse(r.get("Idempotency-Key")) : null;
         const digest = hash(JSON.stringify([path, r.body]));
         if (token) {
           const prev = await tx.mutation.findUnique({

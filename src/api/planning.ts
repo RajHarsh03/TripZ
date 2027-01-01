@@ -1,6 +1,7 @@
 import { Temporal } from "@js-temporal/polyfill";
 import { z } from "zod";
 import { pollFields } from "../shared/model";
+import { itinerary } from "../shared/itinerary";
 import { route, member } from "./access";
 import { id, title, minor, notes, requireThat, HttpError } from "./core";
 import "./polls";
@@ -60,6 +61,34 @@ const activity = z.strictObject({
   end: clock,
   cost: minor,
   notes,
+});
+route("post", "/trips/:trip/plan/activities", async ({ tx, trip, body }) => {
+  const plan = itinerary.parse(body).filter(d => d.stops.length);
+  const dates = plan.map(d => new Date(d.date));
+  requireThat(dates.length && dates.every(d => d >= trip.start && d <= trip.end),
+    400, "Check activity dates and times");
+  await tx.day.createMany({
+    data: dates.map(date => ({ tripId: trip.id, date, title: "" })),
+    skipDuplicates: true,
+  });
+  const days = await tx.day.findMany({
+    where: { tripId: trip.id, date: { in: dates } },
+    orderBy: { date: "asc" },
+    select: { id: true, activities: { select: { start: true, end: true, position: true } } },
+  });
+  const rows = plan.flatMap(({ stops }, i) => {
+    const day = days[i];
+    const next = day.activities.reduce((n, a) => Math.max(n, a.position + 1), 0);
+    return stops.map((s, j) => {
+      const start = clock.parse(s.start), end = clock.parse(s.end);
+      requireThat(!day.activities.some(a => a.start < end && a.end > start),
+        400, "Check activity dates and times");
+      return { id: crypto.randomUUID(), dayId: day.id, position: next + j, start, end,
+        title: s.title, location: s.location, cost: s.estimate * 100, notes: "" };
+    });
+  });
+  await tx.activity.createMany({ data: rows });
+  return { id: rows[0].id, title: rows.length === 1 ? rows[0].title : rows.length + " itinerary stops" };
 });
 const booking = z.strictObject({
   title,
