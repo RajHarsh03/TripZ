@@ -679,21 +679,20 @@ try {
   await p.route("**/api/ai/itinerary", async route => {
     sent = route.request().postDataJSON();
     await waitPlan.promise;
-    return route.fulfill({ json: { days: [{ date: draft.start, stops: [
-      { title: "Conflicting stop", location: "Goa", start: "12:30", end: "13:30", estimate: 0 },
-      { title: "Sunset walk", location: "Baga", start: "17:00", end: "18:00", estimate: 0 },
-    ] }] } });
+    return route.fulfill({ json: { days: sent.dates.map((date, i) => ({ date, stops: [
+      { title: i ? "Beach day " + i : "Sunset walk", location: "Baga", start: "17:00", end: "18:00", estimate: 0 },
+    ] })) } });
   });
   await click("Plan with AI");
   await checkFloatingChat();
-  await click("Plan a day-by-day itinerary");
+  await click("Plan my free days");
   await expect(modal.getByText(/What would you like to do in Goa/)).toBeVisible();
   expect(sent).toBeUndefined();
   await expect(modal.getByRole("button", {name:/^(Skip|Cancel)$/})).toHaveCount(0);
   await expect(modal.getByRole("button", {name:"Send message"})).toBeDisabled();
   await click("New chat", modal);
   await click("Recent chats", modal);
-  await click("Rename Plan a day-by-day itinerary", modal);
+  await click("Rename Plan my free days", modal);
   await field("Chat title", "Goa ideas");
   await click("Save", modal);
   await click("Goa ideas", modal);
@@ -701,24 +700,24 @@ try {
   await click("New chat", modal);
   await field("Travel question", "is trip me itinerary add kro");
   await click("Send message");
-  await expect(modal.getByText(/What would you like to do in Goa/)).toBeVisible();
+  await expect(modal.getByText(/Goa mein kya karna pasand karoge/)).toBeVisible();
   expect(sent).toBeUndefined();
   await p.unroute("**/api/ai/chat");
   let topic;
   await p.route("**/api/ai/chat", route => {
     topic = route.request().postDataJSON();
     return route.fulfill({ contentType: "application/x-ndjson",
-      body: '{"text":"A relaxed pace leaves time for breaks."}\n{"done":true}\n' });
+      body: '{"text":"* **Slow meals:** A relaxed pace leaves time for breaks."}\n{"done":true}\n' });
   });
   await click("Relaxed pace", modal);
-  await see("A relaxed pace leaves time for breaks.");
+  await expect(modal.getByText("• Slow meals: A relaxed pace leaves time for breaks.", { exact: true })).toBeVisible();
   expect(topic.message).toContain("Relaxed pace");
   expect(topic.currentTrip.place).toBe("Goa");
   expect(topic.history).toEqual([]);
   expect(sent).toBeUndefined();
-  await click("Plan my itinerary", modal);
-  await click("Send message");
+  await click("Plan my free days", modal);
   await expect(modal.getByText("Ask about a topic instead")).toBeVisible();
+  await expect(modal.getByLabel("Travel question")).toHaveValue("");
   await field("Travel question", "Beaches and cafés");
   await click("Send message");
   await expect(modal.getByText(/Building your itinerary/)).toBeVisible();
@@ -729,8 +728,9 @@ try {
   expect(sent.preferences).toContain("Beaches and cafés");
   expect(sent.trip.place).toBe("Goa");
   expect(sent.trip.budget).toBe("40000.00");
-  expect(sent.occupied).toEqual([{date: draft.start, start: "12:00", end: "13:00"}]);
-  await expect(modal.getByText("Conflicting stop")).toHaveCount(0);
+  expect(sent.dates).toEqual(["2031-01-11", "2031-01-12", "2031-01-13", "2031-01-14", "2031-01-15"]);
+  await expect(modal.locator("summary").first()).toContainText("Day 2 ·");
+  await expect(modal.getByText(/5 of 5 free days/)).toBeVisible();
   await click("Recent chats", modal);
   await expect(modal.getByText("Goa ideas", { exact: true })).toBeVisible();
   await p.reload();
@@ -753,13 +753,13 @@ try {
   await click("Plan with AI");
   await expect(modal.getByText(/Plan discarded/)).toBeInViewport();
   await click("New chat", modal);
-  await expect(modal.getByRole("button", {name:"Plan a day-by-day itinerary"})).toBeVisible();
+  await expect(modal.getByRole("button", {name:"Plan my free days"})).toBeVisible();
   await click("Recent chats", modal);
   await click("is trip me itinerary add kro", modal);
   await expect(modal.getByText(/Plan discarded/)).toBeInViewport();
   await expect(modal.getByText("Beaches and cafés")).toBeVisible();
-  await click("Plan my itinerary", modal);
-  await click("Send message");
+  await click("Plan my free days", modal);
+  await expect(modal.getByText("Ask about a topic instead")).toBeVisible();
   await field("Travel question", "Beaches and cafés");
   await click("Send message");
   await see("Sunset walk");
@@ -768,7 +768,9 @@ try {
   await click("Close assistant");
   await p.reload();
   await see("Lunch");
+  await p.getByRole("button", { name: /Day 2\b/ }).first().click();
   await see("Sunset walk");
+  await p.getByRole("button", { name: /Day 1\b/ }).first().click();
   expect(creates).toBe(1);
   console.log("PASS AI appends to current trip without recreating it");
   await p.unroute("**/api/ai/chat");

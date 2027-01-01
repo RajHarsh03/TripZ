@@ -3,6 +3,9 @@ import request from "supertest";
 import { application } from "../src/api/app";
 import { HttpError } from "../src/api/core";
 import { reserveRequest } from "../src/api/ai/usage";
+import { freeDates } from "../src/shared/itinerary";
+import { formatReply, isHinglish } from "../src/shared/chat-text";
+import { plus } from "../src/shared/model";
 vi.mock("../src/api/ai/usage", () => ({ reserveRequest: vi.fn(), usage: vi.fn() }));
 import { actionDraft, expensePeople, expensePreview } from "../src/shared/action-draft";
 import { privateRequest, quickLookup } from "../src/shared/trip-answers";
@@ -154,6 +157,23 @@ test("missing keys and provider failures do not expose internals", async () => {
   vi.stubEnv("GEMINI_API_KEY", "test");
   generate.mockRejectedValueOnce(new Error("private details"));
   expect((await send().expect(503)).text).not.toContain("private details");
+});
+
+test("latest message controls language even when the previous turn was in Hinglish", async () => {
+  vi.stubEnv("GEMINI_API_KEY", "test");
+  const api = client();
+  const history = [{ question: "Goa mein kya karu?", answer: "Beach par jao." }];
+  for (const message of ["Tell me about “Relaxed pace” for this trip with a few examples.", "Kuch tips batao", "कुछ सुझाव दो"]) {
+    generate.mockResolvedValueOnce([{ text: "OK" }]);
+    await api.post(path).set("Authorization", "Bearer a").set("Accept", "application/x-ndjson")
+      .send({ message, history }).expect(200);
+  }
+  expect(generate.mock.calls[0][0].config.systemInstruction).toContain("Reply in English");
+  for (const call of generate.mock.calls.slice(1))
+    expect(call[0].config.systemInstruction).toContain("Reply in natural Hinglish");
+  expect(isHinglish("Show me my balance")).toBe(false);
+  expect(formatReply("*   **Slow meals:** Take time. * **Walks:** Explore.")).toBe("• Slow meals: Take time.\n• Walks: Explore.");
+  expect(formatReply("**Slow meals:** 2 * 300")).toBe("Slow meals: 2 * 300");
 });
 
 test("streams plain text in order, with bounded conversational context", async () => {
@@ -343,6 +363,32 @@ test("Goa intake produces a draft from duration, even after advice pushed the re
   expect(JSON.parse(delayed.text)).toEqual(expected);
   expect(JSON.parse(generate.mock.calls[2][0].contents)[0]).toBe(first);
   expect(generate.mock.calls[2][0].contents).not.toContain("Advice");
+});
+
+test("free-day batches start on day 11, preserve gaps and finish with days 21 and 22", async () => {
+  vi.stubEnv("GEMINI_API_KEY", "test");
+  const api = client();
+  const trip = { title: "Alps", place: "South Tyrol", start: "2026-12-25", end: "2027-01-15",
+    budget: "4000", zone: "Asia/Kolkata" };
+  const stop = { title: "Walk", location: "Lake", start: "09:00", end: "10:00", estimate: 0 };
+  const activities = Array.from({ length: 10 }, (_, i) => ({
+    ...stop, date: plus(trip.start, i), id: String(i), notes: "", cost: 0,
+  }));
+  const free = freeDates({ ...trip, activities }, "2027-01-01");
+  expect(free).toHaveLength(12);
+  expect(free[0]).toBe("2027-01-04");
+  expect(free.slice(10)).toEqual(["2027-01-14", "2027-01-15"]);
+  const gaps = freeDates({ ...trip, activities: [{ ...activities[0], date: "2027-01-14" }] }, "2027-01-13");
+  expect(gaps).toEqual(["2027-01-13", "2027-01-15"]);
+  const plan = (dates: string[], offset = 0) => api.post("/api/ai/itinerary").set("Authorization", "Bearer a")
+    .send({ trip, preferences: "Hiking", dates, offset });
+  await plan(["2027-01-16"]).expect(400);
+  await plan([free[0], free[0]]).expect(400);
+  for (const [i, dates] of [free.slice(0, 10), free.slice(10), gaps].entries()) {
+    generate.mockResolvedValueOnce({ text: JSON.stringify({ days: dates.map(() => [stop]) }) });
+    await plan(dates, i === 1 ? 10 : 0).expect(200, { days: dates.map(date => ({ date, stops: [stop] })) });
+    expect(JSON.parse(generate.mock.calls[i][0].contents).dates).toEqual(dates);
+  }
 });
 
 test("itinerary dates come from the trip and overlapping stops are rejected", async () => {
