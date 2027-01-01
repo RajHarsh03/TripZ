@@ -1,7 +1,41 @@
 import { z } from "zod";
 import { fmt, money, plus, range, today, type Trip } from "./model";
+import { dayCount } from "./itinerary";
 
-export const topics = ["summary", "budget", "spending", "share", "paid", "repayments", "pay", "receive", "schedule", "checklist", "bookings", "polls"] as const;
+export const topics = ["summary", "budget", "spending", "share", "paid", "repayments", "pay", "receive", "schedule", "checklist", "bookings", "polls", "readiness", "saving"] as const;
+
+export const freeDaysPrompt = "Plan my free days";
+
+export function tripSuggestions(t: Trip, canEdit: boolean, last = "", date = today(t.zone)) {
+  const me = t.myMemberId;
+  const role = t.members.find(m => m.id === me)?.role;
+  if (!me || !role) return [];
+  const options: string[] = [];
+  const ended = date > t.end || t.archived;
+  const mine = (p: { from: string; to: string }) => p.from === me || p.to === me;
+  if (ended) options.push("Summarize my trip");
+  if (!ended && plus(date, 1) === t.start) options.push("Am I ready to travel?");
+  if (t.payments.some(p => p.state === "Pending" && mine(p)) || t.summary?.suggestions.some(mine))
+    options.push("Show pending payments");
+  if (!ended) {
+    if (role === "Owner" && t.budget > 0 && t.summary && t.summary.spent >= t.budget * 0.8)
+      options.push("Help me save money");
+    if (t.lists.some(l => l.items.some(i => !i.done && (!i.who || i.who === me))))
+      options.push("Show my pending tasks");
+    if (t.polls.some(p => p.mine === null)) options.push("Show pending polls");
+    const start = date > t.start ? date : t.start;
+    const planned = new Set(t.activities.filter(a => a.date >= start && a.date <= t.end).map(a => a.date));
+    if (canEdit && role !== "Viewer" && planned.size < dayCount({ start, end: t.end }))
+      options.push(t.activities.length || date > t.start ? freeDaysPrompt : "Plan my itinerary");
+    if (!t.bookings.some(b => b.status !== "Canceled")) options.push("Suggest bookings");
+    if (t.activities.length) options.push("Show my itinerary");
+    if (!t.lists.length && canEdit && role !== "Viewer") options.push("Suggest a packing list");
+    options.push("Show my trip summary");
+  }
+  if (t.expenses.length) options.push("Show my share");
+  if (ended && t.activities.length) options.push("Show my itinerary");
+  return options.filter(label => label.toLowerCase() !== last.trim().toLowerCase()).slice(0, 3);
+}
 export const lookup = z.strictObject({
   topic: z.enum(topics),
   ledger: z.enum(["balances", "payments", "expenses", "shares", "paid"]).optional(),
@@ -48,6 +82,8 @@ export function privateRequest(text: string, trip?: Trip) {
 // Common questions work even when the model is unavailable.
 export function quickLookup(text: string, trip: Trip): Lookup | undefined {
   const q = text.toLowerCase();
+  if (q === "am i ready to travel?") return { topic: "readiness" };
+  if (q === "help me save money") return { topic: "saving" };
   const ledger = ledgerLookup(text, trip);
   if (ledger) return ledger;
   if (/\b(add|create|make|suggest|plan my|generate|record|delete|edit|change|update|assign|unassign|reschedule|move|mark|rename|book|banao|bana|schedule a|recommend|tips|should|could|estimate|ideas|best)\b|\b(confirmed|canceled|pending|confirm) (kar|kro|karo)\b/.test(q)) return;
@@ -145,6 +181,21 @@ export function tripAnswer(t: Trip, query: Lookup, now = new Date()) {
   }
   switch (query.topic) {
     case "budget": return budget;
+    case "readiness": return [
+      "Departure · " + fmt(t.start, true),
+      tasks.length ? tasks.length + " pending tasks. Start with " + tasks[0] + "." : "No pending checklist items.",
+      bookings.length ? bookings.filter(b => b.status === "Confirmed").length + " of " + bookings.length + " bookings confirmed." : "No bookings recorded. Check your tickets and stay.",
+      t.activities.some(a => a.date === t.start) ? "Day one has a plan." : "Day one is still open.",
+    ].join("\n");
+    case "saving": {
+      if (!owner || !t.budget) return budget;
+      const start = clock.slice(0, 10) > t.start ? clock.slice(0, 10) : t.start;
+      if (start > t.end) return budget;
+      const days = dayCount({ start, end: t.end });
+      return budget + "\n" + (remaining > 0
+        ? "Aim for up to " + money(Math.floor(remaining / days)) + " per day across the group. Set aside unpaid bookings first."
+        : "Pause optional spending and choose free activities for the remaining days.");
+    }
     case "share": return "Your share: " + money(s.owed[me] ?? 0);
     case "paid": return "You paid for expenses: " + money(s.paid[me] ?? 0);
     case "spending":

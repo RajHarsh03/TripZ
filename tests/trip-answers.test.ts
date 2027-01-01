@@ -3,7 +3,7 @@ import { totals, type Trip } from "../src/shared/model";
 import { ChooseRecord, editPreview } from "../src/shared/edit-preview";
 import { editIntent } from "../src/shared/edit-intent";
 import { actionDraft } from "../src/shared/action-draft";
-import { lookup, privateRequest, quickLookup, tripAnswer } from "../src/shared/trip-answers";
+import { lookup, privateRequest, quickLookup, tripAnswer, tripSuggestions } from "../src/shared/trip-answers";
 
 const members = ["Me", "Asha", "Raj"].map(name => ({
   id: name, name, email: "", pic: 0, role: "Viewer" as const,
@@ -25,6 +25,29 @@ const trip: Trip = {
   bookings: ["Confirmed", "Canceled"].map(status => ({ id: status, status, type: "Hotel", title: "Inn",
     start: "2027-01-07T12:00", end: "2027-01-08T01:00", ref: "private", notes: "" })),
 };
+test("suggestions prioritize personal tasks, payments and votes without exposing group spending", () => {
+  const t = { ...trip, budget: 25000 };
+  expect(tripSuggestions(t, false, "", "2027-01-01")).toEqual([
+    "Show pending payments", "Show my pending tasks", "Show pending polls",
+  ]);
+  const tomorrow = tripSuggestions(t, false, "", "2027-01-06");
+  expect(tomorrow[0]).toBe("Am I ready to travel?");
+  expect(tripAnswer(t, quickLookup(tomorrow[0], t)!, new Date("2027-01-06"))).toContain("Bag");
+  expect(tripAnswer(t, { topic: "saving" })).not.toContain("Spent");
+  const owner: Trip = { ...t, members: [{ ...members[0], role: "Owner" }, ...members.slice(1)] };
+  expect(tripSuggestions(owner, true, "Show pending payments", "2027-01-01")[0]).toBe("Help me save money");
+  expect(tripAnswer(owner, { topic: "saving" }, new Date("2027-01-01"))).toContain("per day");
+});
+
+test("planning suggestions reflect itinerary gaps, permissions and trip dates", () => {
+  const t: Trip = { ...trip, lists: [], polls: [], payments: [], summary: undefined,
+    members: [{ ...members[0], role: "Editor" }, ...members.slice(1)], bookings: [] };
+  expect(tripSuggestions(t, true, "", t.start)).toEqual(["Plan my free days", "Suggest bookings", "Show my itinerary"]);
+  expect(tripSuggestions(t, false, "", t.start)).not.toContain("Plan my free days");
+  expect(tripSuggestions({ ...t, activities: [] }, true, "", t.start)[0]).toBe("Plan my itinerary");
+  expect(tripSuggestions(t, true, "", "2027-01-15")).toEqual(["Summarize my trip", "Show my itinerary"]);
+});
+
 test("chat edit previews use existing records and preserve untouched fields", () => {
   const t: Trip = { ...trip, members: [{ ...members[0], role: "Editor" }, ...members.slice(1)],
     bookings: trip.bookings.slice(0,1),

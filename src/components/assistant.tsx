@@ -10,8 +10,8 @@ import Flight from "@/app/flight";
 import { Button } from "./ui";
 import { useApp } from "@/client/context";
 import { fmt, money, paise } from "@/shared/model";
-import { tripContext } from "@/shared/itinerary";
-import { privateReply, privateRequest, quickLookup, tripAnswer } from "@/shared/trip-answers";
+import { freeDates, tripContext } from "@/shared/itinerary";
+import { freeDaysPrompt, privateReply, privateRequest, quickLookup, tripAnswer, tripSuggestions } from "@/shared/trip-answers";
 import { editIntent, requestsEdit } from "@/shared/edit-intent";
 import { ActionCard, type ChatWrite } from "./action-card";
 import { covers } from "@/shared/storage";
@@ -48,6 +48,8 @@ export default function Assistant({ chat, send, floating = false, refresh }: {
   });
   const [planning, setPlanning] = useState("");
   const [submitted, setSubmitted] = useState("");
+  const available = trip && planning.toLowerCase() === freeDaysPrompt.toLowerCase()
+    ? freeDates(trip) : undefined;
   const [proposal, setProposal] = useState<Plan | null>(null);
   const [busy, setBusy] = useState<"planning" | "saving" | null>(null);
   const [notice, setNotice] = useState("");
@@ -71,7 +73,11 @@ export default function Assistant({ chat, send, floating = false, refresh }: {
     }));
     setCreated("");
     setPlanning(value?.planning ?? "");
-    setProposal(value?.proposal ?? null);
+    const restored = value?.proposal;
+    if (trip && restored && value.planning.toLowerCase() === freeDaysPrompt.toLowerCase()) {
+      const dates = freeDates(trip);
+      setProposal({ ...restored, days: restored.days.filter(day => dates.includes(day.date)) });
+    } else setProposal(restored ?? null);
     setVersion(value?.version);
     setNotice(value?.notice ?? "");
   });
@@ -86,10 +92,14 @@ export default function Assistant({ chat, send, floating = false, refresh }: {
     const timer = window.setTimeout(() => setSuggestFor(completed), 350);
     return () => window.clearTimeout(timer);
   }, [completed]);
+  const picks = trip && open ? tripSuggestions(trip, app.edit, last?.question) : [];
+  const starters = trip ? picks.map(label => [
+    /itinerary|free days|bookings/i.test(label) ? CalendarDays : /packing|tasks/i.test(label) ? Backpack : Compass,
+    label,
+  ] as const) : ideas;
   const suggestions = proposal ? ["Slower pace", "More local food", "Lower costs"]
-    : planning ? ["Local food", "Sightseeing", "Relaxed pace", "Nightlife", "Nature"]
-    : trip && app.edit ? ["Plan my itinerary", "Add an activity", "Add an expense"]
-    : trip ? ["Packing list", "Local food tips"]
+    : planning ? ["Local food", "Sightseeing", "Relaxed pace"]
+    : trip ? picks
     : ["Weekend getaway", "Budget trip", "Family holiday"];
 
   useEffect(() => () => active.current?.abort(), []);
@@ -150,6 +160,7 @@ export default function Assistant({ chat, send, floating = false, refresh }: {
   async function plan(preferences?: string, offset = 0) {
     const context = trip ? tripContext(trip) : tripDraft;
     if (!context || (trip && !app.edit) || busy || pending) return;
+    if (available && offset >= available.length) return setError("No more free days left on this trip.");
     if (offset && trip && version !== trip.version) return setError("The trip changed. Regenerate the itinerary.");
     setBusy("planning");
     setError("");
@@ -163,7 +174,7 @@ export default function Assistant({ chat, send, floating = false, refresh }: {
       const minimum = preferences ? thinkingTime() : undefined;
       const result = await generatePlan(send, context,
         preferences === undefined ? proposal?.trip.preferences ?? context.preferences ?? "" : hints.slice(-300),
-        proposal?.days ?? [], offset, trip?.activities);
+        proposal?.days ?? [], offset, trip?.activities, available?.slice(offset, offset + 10));
       await minimum;
       setVersion(trip?.version);
       setProposal(result.plan);
@@ -224,7 +235,7 @@ export default function Assistant({ chat, send, floating = false, refresh }: {
       return plan(question);
     }
     const promptForPlan = !denied && !editOnly && !lookup && !newTopic && !single && trip && app.edit &&
-      /itiner|itern|day.by.day|day.wise|daily plan|यात्रा कार्यक्रम|दिनवार/i.test(question) &&
+      /itiner|itern|day.by.day|day.wise|daily plan|^plan my free days$|यात्रा कार्यक्रम|दिनवार/i.test(question) &&
       !/\b(show|view|explain|cancel|delete|remove|don't|mat|dikhao)\b/i.test(question);
     const controller = new AbortController();
     active.current = controller;
@@ -350,14 +361,11 @@ export default function Assistant({ chat, send, floating = false, refresh }: {
                 <h3>{trip ? trip.title : "Where to next?"}</h3>
                 <p>{trip ? <>{trip.place} · {fmt(trip.start, true)} – {fmt(trip.end, true)} · {money(trip.budget)}</>
                   : "Tell me your dates, budget or travel style. We can figure out the rest together."}</p>
-                {ideas.slice(trip ? 1 : 0).map(([Icon, title]) => (
+                {starters.map(([Icon, title]) => (
                   <button key={title} onClick={() => void ask(title)}>
                     <Icon size={19} />{title}<ArrowUpRight size={16} />
                   </button>
                 ))}
-                {trip && <button onClick={() => void ask("Show my trip summary")}>
-                  <Compass size={19} />Show my trip summary<ArrowUpRight size={16} />
-                </button>}
               </div>
             )}
             <div role="log" aria-label="Conversation" aria-busy={!!pending || !!busy}>
@@ -402,12 +410,12 @@ export default function Assistant({ chat, send, floating = false, refresh }: {
               <h3>{proposal.trip.place} · Suggested stops</h3>
               <p>{trip && "Existing activities stay in place. "}Remove any stops you don’t want.</p>
               {notice && <p role="status">{notice}</p>}
-              <PlanDays plan={proposal} update={setProposal} loading={!!busy || !!pending}
+              <PlanDays plan={proposal} update={setProposal} loading={!!busy || !!pending} freeCount={available?.length}
                 more={() => void plan(undefined, proposal.days.length)} />
               <Button variant="light" disabled={!!busy || !!pending} onClick={() => void plan()}>Regenerate</Button>
               {tripDraft && <Button variant="ghost" disabled={!!busy || !!pending} onClick={() => setProposal(null)}>Remove itinerary</Button>}
             </section>}
-            {completed && completed === suggestFor && (
+            {completed && completed === suggestFor && suggestions.length > 0 && (
               <div className="aiSuggestions" role="group" aria-label="Suggested replies">
                 {planning && !proposal && <small>Ask about a topic instead</small>}
                 {suggestions.map(label => <button key={label} type="button" onClick={() => {
