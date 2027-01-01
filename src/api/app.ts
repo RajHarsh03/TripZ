@@ -12,6 +12,8 @@ import { rateLimit } from "express-rate-limit";
 import { z } from "zod";
 import { HttpError, db } from "./core";
 import { publicTrip } from "./public-trip";
+import { aiChat } from "./ai/chat";
+import { history } from "./ai/history";
 
 export function application(identity: RequestHandler[], origin: string) {
   const app = express();
@@ -50,12 +52,14 @@ export function application(identity: RequestHandler[], origin: string) {
       next();
     },
     ...identity,
-    express.json({ limit: "80kb" }),
   );
+  app.use("/api/ai/history", express.json({ limit: "2mb" }), history);
+  app.use("/api", express.json({ limit: "80kb" }));
   app.get("/api/me", (_, s) => {
     const { id, email, name } = s.locals.user;
     s.json({ id, email, name, pic: 0 });
   });
+  app.post(["/api/ai/chat", "/api/ai/itinerary"], ...aiChat());
   app.use("/api", router);
   app.use((_, s) => s.status(404).json({ error: "Not found" }));
   const errors: ErrorRequestHandler = (e, r, s, next) => {

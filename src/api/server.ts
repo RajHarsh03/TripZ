@@ -1,4 +1,5 @@
 import { cleanup } from "./files";
+import { cleanupChats } from "./ai/history";
 import { clerkMiddleware, getAuth, clerkClient } from "@clerk/express";
 import { settings, db, HttpError } from "./core";
 import { application } from "./app";
@@ -74,6 +75,12 @@ const app = application(
 app.listen(env.API_PORT, env.host, () =>
   console.log("TripZ API listening on", env.API_PORT),
 );
+
+function expireChats() {
+  cleanupChats().catch(() => console.error("Chat cleanup unavailable"));
+}
+expireChats();
+setInterval(expireChats, 60 * 60 * 1000).unref();
 
 setInterval(
   () => cleanup().catch(() => console.error("Cleanup unavailable")),

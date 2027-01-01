@@ -4,6 +4,7 @@ vi.mock("../src/shared/mail", () => ({ sendInvitation: vi.fn() }));
 import request from "supertest";
 import { db } from "../src/api/core";
 import { application } from "../src/api/app";
+import { cleanupChats } from "../src/api/ai/history";
 describe.runIf(
   process.env.TRIPZ_EPHEMERAL === "1" &&
     new URL(process.env.NEON_DATABASE_URL || "http://invalid").hostname ===
@@ -83,6 +84,21 @@ describe.runIf(
     const other =
       "/trips/" +
       (await call(0, "post", "/trips", 0, fields).expect(200)).body.id;
+    const history = "/ai/history";
+    const chatId = crypto.randomUUID();
+    const chat = history + "/" + chatId;
+    const scope = "?trip=" + path.slice(7);
+    const content = { turns: [{ question: "Places to visit", answer: "A beach" }],
+      planning: "", proposal: null, notice: "" };
+    await http.put("/api" + chat + scope).set("Authorization", "Bearer 0")
+      .send({ revision: 0, content }).expect(200);
+    await call(0, "get", history).expect(200, []);
+    await call(1, "get", chat + scope).expect(404);
+    await call(0, "get", chat + "?trip=" + other.slice(7)).expect(404);
+    await http.put("/api" + chat + scope).set("Authorization", "Bearer 0")
+      .send({ revision: 2, content }).expect(409);
+    await call(0, "patch", chat + scope, 0, { title: "Beach ideas" }).expect(200);
+    expect((await call(0, "get", history + scope + "&latest=1")).body.chat.title).toBe("Beach ideas");
     vi.mocked(sendInvitation).mockRejectedValueOnce(new Error("Provider offline"));
     const invitationResult = (
       await call(0, "post", other + "/invites", 1, {
@@ -115,8 +131,28 @@ describe.runIf(
       ).body;
       await call(3, "post", "/invites/accept", 0, { id }).expect(404);
       await call(n, "post", "/invites/accept", 0, { id }).expect(200);
+      await call(n, "get", history + scope).expect(200, []);
+      await call(n, "get", chat + scope).expect(404);
+      await call(n, "delete", chat + scope).expect(404);
+      await call(n, "patch", chat + scope, 0, { title: "Changed" }).expect(404);
       await call(n, "post", "/invites/accept", 0, { id }).expect(404);
     }
+    const expiredIds = [crypto.randomUUID(), crypto.randomUUID()];
+    const week = 7 * 24 * 60 * 60 * 1000;
+    await db.assistantChat.createMany({ data: expiredIds.map((id, i) => ({
+      id, userId: users[0].id, tripId: i ? path.slice(7) : null,
+      updated: new Date(Date.now() - week), title: "Expired", content,
+    })) });
+    await call(0, "get", history).expect(200, []);
+    await call(0, "get", history + "/" + expiredIds[1] + scope).expect(404);
+    await db.assistantChat.update({ where: { id: chatId }, data: { updated: new Date(Date.now() - week + 3600000) } });
+    await http.put("/api" + chat + scope).set("Authorization", "Bearer 0")
+      .send({ revision: 1, content }).expect(200);
+    expect((await cleanupChats()).count).toBe(2);
+    const refreshed = (await call(0, "get", chat + scope).expect(200)).body.chat;
+    expect(Date.parse(refreshed.updated)).toBeGreaterThan(Date.now() - 60000);
+    await call(0, "delete", chat + scope).expect(200);
+    await call(0, "get", chat + scope).expect(404);
     const a = (await call(0, "get", path).expect(200)).body.myMemberId,
       b = (await call(1, "get", path)).body.myMemberId;
     await call(2, "post", path + "/checklists", 5, { title: "List" }).expect(
@@ -358,6 +394,9 @@ describe.runIf(
       await call(n, "post", "/invites/accept", 0, { id: invitation.body.id }).expect(200);
     }
     const viewer = (await call(2, "get", tasks)).body.myMemberId;
+    await call(0, "post", tasks + "/checklists", 5, {
+      title: "Invalid assignment", items: [{ title: "Passport", who: crypto.randomUUID() }],
+    }).expect(400);
     const packing = await call(0, "post", tasks + "/checklists", 5, { title: "Packing" }).expect(200);
     const assigned = await call(0, "post", tasks + "/checklists/" + packing.body.id + "/items", 6, {
       title: "Medicines", who: viewer,
@@ -394,9 +433,6 @@ describe.runIf(
     const ownerId = (await call(0, "get", tasks)).body.myMemberId;
     const bill = { ...expense, payer: ownerId, weights: { [viewer]: 101 } };
     await call(2, "post", tasks + "/expenses", 11, bill).expect(403);
-    await call(0, "post", tasks + "/checklists", 5, {
-      title: "Invalid assignment", items: [{ title: "Passport", who: crypto.randomUUID() }],
-    }).expect(400);
     await call(0, "post", tasks + "/expenses", 11, bill).expect(200);
     const record = { to: ownerId, amount: 101, paymentMethod: "UPI" };
     const sent = await call(2, "post", tasks + "/settlements", 12, record).expect(200);
@@ -493,10 +529,6 @@ describe.runIf(
     await call(2, "patch", tasks + "/polls/" + editorPoll.body.id, 28, { choice: 1 }).expect(200);
     expect((await alerts(1))[0].msg).toContain("c voted in poll");
     await call(0, "patch", tasks, 29, { autoManagePayments: false }).expect(200);
-    expect((await balances(0)).suggestions).toHaveLength(2);
-    expect((await balances(2)).suggestions).toEqual([{ from: viewer, to: editorId, amount: 101 }]);
-  }, 30000);
-});
     const personal = "/items/" + another.body.id;
     const packingFor = async (n: number) => (await call(n, "get", tasks).expect(200)).body.lists[0];
     expect((await packingFor(2)).items).toContainEqual(expect.objectContaining({ id: another.body.id, done: false }));
@@ -512,3 +544,7 @@ describe.runIf(
       { memberId: ownerId, done: 1, total: 2 },
       { memberId: editorId, done: 0, total: 2 },
     ]));
+    expect((await balances(0)).suggestions).toHaveLength(2);
+    expect((await balances(2)).suggestions).toEqual([{ from: viewer, to: editorId, amount: 101 }]);
+  }, 30000);
+});
