@@ -7,6 +7,21 @@ vi.mock("../src/api/ai/usage", () => ({ reserveRequest: vi.fn(), usage: vi.fn() 
 import { actionDraft, expensePeople, expensePreview } from "../src/shared/action-draft";
 import { privateRequest, quickLookup } from "../src/shared/trip-answers";
 
+test("percentage splits prioritize unique full names over overlapping first names", () => {
+  const members = ["Harsh Raj", "Raj Singh", "Harsh", "Chandan Kumar Singh"].map((name, i) => ({
+    name, id: String(i), email: "", pic: 0, role: "Editor" as const,
+  }));
+  const draft = actionDraft.parse({ kind: "expense", title: "Food", date: "2031-01-10",
+    amount: "300", category: "Food", payer: "SELF", participants: ["Harsh Raj", "raj   singh", "harsh"],
+    method: "Percentage", values: ["40", "30", "30"] });
+  if (draft.kind !== "expense") throw Error();
+  const result = expensePreview(draft, { members }, "0");
+  expect(result.body.payer).toBe("0");
+  expect(result.shares).toEqual({ 0: 12000, 1: 9000, 2: 9000 });
+  const duplicate = { ...members[2], id: "4" };
+  expect(expensePeople(draft, { members: [...members, duplicate] }, "0")).toBeNull();
+});
+
 test("expense drafts preserve named amounts, percentages and exclusions", () => {
   const members = ["Harsh Raj", "Saurabh", "Fury"].map((name, i) => ({
     name, id: String(i), email: "", pic: 0, role: "Editor" as const,
@@ -44,6 +59,8 @@ test("equal split selects only named members and rejects ambiguous or missing na
   expect(expensePeople(draft, { members }, "0")).toEqual({ payer: members[0], members: members.slice(0, 2) });
   expect(expensePeople(draft, { members: members.slice(0, 1) }, "0")).toBeNull();
   members.push({ ...members[2], name: "Saurabh Kumar", id: "3" });
+  expect(expensePeople(draft, { members }, "0")?.members.map(m => m.id)).toEqual(["0", "1"]);
+  members[1].name = "Saurabh Singh";
   expect(expensePeople(draft, { members }, "0")).toBeNull();
 });
 

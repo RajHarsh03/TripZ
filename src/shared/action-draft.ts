@@ -61,13 +61,14 @@ export function groupExpense(text: string, date: string) {
 }
 
 export function matchMember(label: string, trip: Pick<Trip, "members">, self: string) {
-    const key = label.trim().replace(/\s+/g, " ").toLowerCase();
-    if (key === "self") return trip.members.find(m => m.id === self);
-    const matches = trip.members.filter(m => {
-      const full = m.name.trim().replace(/\s+/g, " ").toLowerCase();
-      return full === key || full.startsWith(key + " ");
-    });
-    return matches.length === 1 ? matches[0] : undefined;
+  const normalize = (name: string) => name.trim().replace(/\s+/g, " ").toLowerCase();
+  const key = normalize(label);
+  if (!key) return undefined;
+  if (key === "self") return trip.members.find(m => m.id === self);
+  const exact = trip.members.filter(m => normalize(m.name) === key);
+  if (exact.length) return exact.length === 1 ? exact[0] : undefined;
+  const prefixes = trip.members.filter(m => normalize(m.name).startsWith(key + " "));
+  return prefixes.length === 1 ? prefixes[0] : undefined;
 }
 
 function wholeGroup(labels: string[]) {
