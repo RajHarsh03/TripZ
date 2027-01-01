@@ -6,11 +6,13 @@
 
 **Plan a group trip, split expenses and settle up together.**
 
-[Live app](https://tripz.harshx.in) · [Quick start](#quick-start) · [Configuration](#configuration) · [Deployment](#deployment) · [MIT License](./LICENSE)
+[Live app](https://tripz.harshx.in) · [TripZ AI](#tripz-ai) · [Quick start](#quick-start) · [Configuration](#configuration) · [Testing](#testing) · [Deployment](#deployment) · [MIT License](./LICENSE)
 
 </div>
 
 TripZ gives each trip a shared workspace. Travelers can build a daily itinerary, vote on plans, keep booking documents together and track who owes whom. Owners can also share a read-only itinerary with people outside the group.
+
+Start with **New trip** for manual setup or **Plan with AI** for a guided conversation. The dashboard keeps upcoming trips, archived trips and invitations together. Open a trip to work with its members, dates and budget.
 
 ## Inside a trip
 
@@ -20,18 +22,49 @@ TripZ gives each trip a shared workspace. Travelers can build a daily itinerary,
 | Bookings | Keep reservation details, tickets and supporting documents together. |
 | Expenses | Record who paid, choose participants and split a bill equally, by amount or by percentage. |
 | Balances | Review suggested repayments, record cash or UPI payments and track confirmations. |
-| Budget | Compare spending with the trip budget and review category totals. |
-| Collaboration | Invite travelers, assign checklist items, create polls and follow updates in the notification bell. |
+| Budget | Compare spending against the budget and explore category totals in Recharts. |
+| Checklists | Assign items to specific travelers or let everyone track their own progress on shared items. |
+| Polls | Create a question with 2–10 choices, vote once and see counts and percentages. |
+| Collaboration | Invite travelers by email, accept or decline invitations and follow relevant trip updates through the notification bell. |
 | Public sharing | Enable a read-only itinerary link in Settings. Budgets, receipts, bookings and checklists stay private. |
 
 ### Permissions and payments
 
 - **Owners** manage membership, budget, sharing and trip settings. They can review all expenses and repayments.
-- **Editors** manage plans and their own expenses. **Viewers** can read plans, complete assigned tasks and record their own repayments.
+- **Editors** manage plans and their own expenses. **Viewers** can read plans, vote, complete their own tasks and record their own repayments.
+- Only the assignee can complete an assigned item. Each traveler can check an unassigned item once without marking it complete for anyone else. Owners can expand **Member progress** to compare completion of unassigned items.
 - Members see bills and repayments involving them. Public visitors cannot change a trip.
 - **Auto-manage payments** is off by default. When enabled, TripZ can simplify a chain of debts. If A owes B ₹50 and B owes C ₹30, A can pay C ₹30 and B ₹20.
 - TripZ records payments. Money moves outside the app. Confirm only after receiving funds. Confirmation locks earlier active expenses to protect the settlement history.
 - Settle outstanding balances before archiving. Deleting a trip hides it and queues file removal while retaining ledger and audit history.
+
+## TripZ AI
+
+Open **Plan with AI** in the desktop dashboard toolbar or tap the floating sparkle button on mobile. Inside a trip, the floating chat uses that trip’s dates, destination, time zone and budget. The assistant accepts text in English, Hindi and Hinglish. It uses the latest message to choose English or Roman-script Hinglish for conversational replies.
+
+| Try asking | What happens |
+| --- | --- |
+| “Plan an eight-day Goa trip starting 7 January 2031 for ₹35,000.” | Review the trip draft, adjust details in chat and optionally generate an itinerary before creating the trip. |
+| “Plan my free days” | Share your interests and pace. TripZ skips past dates and days that already have activities, keeping the original day numbers. |
+| “Split ₹300 for lunch between Harsh Raj, Raj Singh and Harsh at 40%, 30% and 30%. I paid today.” | Review the payer, participants and calculated shares. Unique full names take priority over partial matches. |
+| “Create a packing checklist” | Choose whether to assign items or leave them unassigned for individual tracking. |
+| “Change my hotel booking to confirmed” | Review a proposed edit to an existing reservation. Give the exact title and date if several records match. |
+| “What do I owe?” or “Mera hissa kitna hai?” | Check your balances or share using the records available to your account. |
+
+### Suggestions and review
+
+- TripZ picks up to three suggestions from visible trip data, including open itinerary days, outstanding payments, pending tasks, unvoted polls and departure dates. Owners can see a savings prompt when spending reaches 80% of the budget. Tap a suggestion to send it immediately.
+- Itinerary generation works in batches of up to 10 dates. For example, if days 1–10 of a 22-day trip already have activities, the first free-day batch covers days 11–20 and the next covers days 21–22.
+- Review the suggested stops, remove unwanted ones and choose **Add activities** or **Discard plan** before sending another message. Estimates do not create expenses. Check opening times, prices and availability independently.
+- The assistant can draft activities, expenses, reservations, checklists and polls. Supported edits include activity times, expense amounts, booking status and task assignments. Saving requires confirmation and the same permissions as manual changes. TripZ does not purchase tickets, place reservations or transfer money.
+
+### History and privacy
+
+Dashboard and trip conversations are separate and private to each account. Closing the assistant or refreshing the same tab resumes its selected chat. A fresh tab starts a new chat. Use **Recent chats** to reopen, rename or delete a conversation, or **New chat** to start over.
+
+The tab stores the selected chat ID in session storage. PostgreSQL stores messages and draft plans. Chats expire after **7 days of inactivity** and the API cleanup job removes expired records. Deleting the active chat clears its selection. Saved trip records remain in the workspace.
+
+Generation can send messages, conversation context, trip details and occupied time slots to the AI provider. Avoid entering passwords, verification codes or payment credentials. Common trip questions use local lookups against authorized records. Personal financial results from these lookups are excluded from model history.
 
 ## Quick start
 
@@ -89,11 +122,17 @@ Restart both local processes after changing `.env`. Keep credentials out of Git.
 | `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET` | API | Private Neon Object Storage bucket and region. |
 | `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | API | Server credentials for signed file operations. |
 | `RESEND_API_KEY`, `EMAIL_FROM` | API and optionally web | Verified sender for invitations on the API and custom verification codes on the web service. |
-| `GEMINI_API_KEY`, `GEMINI_MODEL` | API only | Key and optional model for AI generation. Never expose the key in the browser. |
+| AI provider settings in [the environment template](./.env.example) | API only | Copy the optional Express AI key and model entries using the exact names in the template. Keep the model default unless your account requires a different one. |
 | `AI_DAILY_LIMIT` | API only | Defaults to 20 generation requests per account across all trips and dashboard chats. Resets at midnight in Asia/Kolkata. |
 | `CLERK_WEBHOOK_SIGNING_SECRET` | Web | Signing secret for the Clerk email webhook. |
 
-Each model-backed chat or itinerary batch uses one request, including attempts that fail or are stopped after quota reservation. An automatic retry within the same itinerary batch counts once. Local answers, chat history and saving approved drafts do not consume daily quota. Run the database migrations before enabling this feature.
+### AI setup and usage
+
+1. Apply migrations with `npm run migrate`. The database stores chat history, personal checklist completions and daily AI usage in separate tables.
+2. To enable generation, set the optional AI key from [the template](./.env.example) on the Express service. Keep it out of the web environment. Restart the API after changing its environment.
+3. Open the assistant and check the remaining request count. The default is **20 requests per account per day** across the dashboard and all trips. The counter survives restarts and resets at midnight IST. A separate short-term limit allows 8 requests per minute across the chat and itinerary endpoints.
+
+Each model-backed chat or itinerary batch uses one request, including attempts that fail or are stopped after quota reservation. An automatic retry within the same itinerary batch counts once. Generating suggestion labels, local answers, history operations and saving approved drafts do not consume daily quota.
 
 ### Private uploads
 
@@ -122,6 +161,7 @@ Next.js serves the UI and handles the Clerk webhook locally. Other `/api/*` requ
 | [src/components](./src/components) | Dashboard, trip workspace, forms and reusable controls |
 | [src/client](./src/client) | API requests, React context and TanStack Query cache helpers |
 | [src/api](./src/api) | Express routes, authorization, persistence and storage |
+| [src/api/ai](./src/api/ai) | Streaming chat, draft tools, itinerary generation, private history and usage limits |
 | [src/shared](./src/shared) | Domain types, validation, calculations and email templates |
 | [src/config](./src/config) | Clerk configuration checks |
 | [prisma](./prisma) | PostgreSQL schema and migration history |
@@ -129,6 +169,8 @@ Next.js serves the UI and handles the Clerk webhook locally. Other `/api/*` requ
 | [tests](./tests) | Unit, integration and browser tests |
 
 ## Testing
+
+Use a development environment for manual testing. The database runner creates a temporary PostgreSQL instance. Automated AI tests use simulated provider responses. Browser flows cover mobile layouts, permission checks, draft approval, free-day planning, one-tap suggestions and delayed chat deletion.
 
 | Command | Coverage |
 | --- | --- |
@@ -152,7 +194,7 @@ Deploy both services from the repository root. Configure production values separ
 1. Apply pending migrations once against the intended production database before releasing code that depends on them.
 2. On Render, set `NODE_ENV=production` and `WEB_ORIGIN` to the exact HTTPS frontend origin. Check `/health` for process liveness and `/ready` for database access.
 3. On Vercel, set `API_ORIGIN` to the HTTPS Render origin before building. Rebuild after changing public Clerk variables or the API origin.
-4. Verify sign-in, trip creation, invitation acceptance and file access with controlled accounts.
+4. Verify sign-in, trip creation, invitation acceptance and file access with controlled accounts. If AI is configured, generate a draft, check the usage counter and verify that discarding it leaves the trip unchanged.
 
 ### Troubleshooting
 
@@ -163,6 +205,9 @@ Deploy both services from the repository root. Configure production values separ
 | Prisma `P2022` | Verify the database target and migration status with `npx prisma migrate status`. Apply missing migrations, then regenerate the client. |
 | API returns `401` | Anonymous requests to protected routes are expected to fail. For signed-in users, check Clerk keys and the exact browser origin. |
 | Upload fails | Check the bucket CORS origin, file type, size and remaining trip quota. |
+| AI generation unavailable | Check the Express service’s provider credentials and model setting. Verify migrations and restart the API. |
+| AI request returns `429` | Check the chat counter. Wait for the minute limit to clear or for the daily reset at midnight IST. |
+| A saved chat is missing | Check the signed-in account and trip. Dashboard chats are separate, and chats expire after seven inactive days. |
 
 ## Contributing
 
