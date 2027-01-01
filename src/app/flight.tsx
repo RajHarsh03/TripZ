@@ -4,10 +4,10 @@ import styles from "./loading.module.css";
 
 const route = "M 30 137 C 90 145 87 58 143 82 S 200 69 242 36";
 
-export default function Flight({ message }: { message: ReactNode }) {
+export default function Flight({ message, compact = false }: { message: ReactNode; compact?: boolean }) {
   const trail = useId();
   return (
-    <div className={styles.stage} role="status">
+    <div className={compact ? `${styles.stage} ${styles.compact}` : styles.stage} role="status">
       <svg
         className={styles.flight}
         width="336"
@@ -39,7 +39,7 @@ export default function Flight({ message }: { message: ReactNode }) {
       </svg>
       <span className={styles.name}><Wordmark /></span>
       <span className={styles.label}>
-        {message}
+        {compact ? <span className={styles.hiddenMessage}>{message}</span> : message}
         <span className={styles.dots} aria-hidden="true"><i /><i /><i /></span>
       </span>
     </div>
