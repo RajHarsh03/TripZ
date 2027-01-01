@@ -68,16 +68,30 @@ try {
   await p.goto(harness.url("Arjun"));
   await expect(p.getByRole("heading", { name: "My trips" })).toBeVisible();
   await expect(p.locator(".tripPlaceholder")).toBeVisible();
-  await expect(p.locator(".pendingNav nav button")).toHaveCount(2);
-  await expect(p.locator(".pendingNav .avatar")).toBeVisible();
-  const headerHeight = await p.locator(".pendingNav").evaluate(el => el.offsetHeight);
+  const header = p.locator(".workspacePage > header");
+  await expect(header.locator("nav button")).toHaveCount(2);
+  await expect(header.locator(".avatar")).toBeVisible();
+  const headerHeight = await header.evaluate(el => el.offsetHeight);
+  const checkDashboardLoading = async (phone) => {
+    for (const selector of [".titleStub", ".countdown", ".avatars", ".cardStub"]) {
+      await expect(p.locator(".pendingTrips " + selector).first()).toBeVisible();
+    }
+    for (const name of ["New trip", "Refresh trips", "Notifications", "Plan with AI", "Upcoming", "Past", "Archived", "Grid view", "List view"])
+      await expect(p.getByRole("button", { name, exact: true })).toBeVisible();
+    await expect(p.getByPlaceholder("Search trips")).toBeVisible();
+    await expect(p.locator(".aiLaunch")).toHaveCSS("position", phone ? "fixed" : "static");
+    await expect(p.locator(".aiLaunch")).toHaveCSS("opacity", "1");
+    expect(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  };
+  await checkDashboardLoading(true);
   await p.setViewportSize({ width: 1360, height: 844 });
-  const desktopHeight = await p.locator(".pendingNav").evaluate(el => el.offsetHeight);
+  await checkDashboardLoading(false);
+  const desktopHeight = await header.evaluate(el => el.offsetHeight);
   await p.setViewportSize({ width: 390, height: 844 });
   await expect(p.locator("body")).not.toContainText("No trips yet");
   pendingTrips.resolve();
   await see("No trips yet");
-  await expect(p.locator(".pendingNav")).toHaveCount(0);
+  await expect(p.locator(".pendingTrips")).toHaveCount(0);
   expect(await p.locator(".workspacePage > header").evaluate(el => el.offsetHeight)).toBe(headerHeight);
   await p.setViewportSize({ width: 1360, height: 844 });
   expect(await p.locator(".workspacePage > header").evaluate(el => el.offsetHeight)).toBe(desktopHeight);
@@ -91,11 +105,20 @@ try {
     }),
   );
   await p.goto(harness.url("Arjun"));
-  await see("Couldn’t load your trips.");
+  await see("Connection interrupted");
+  await expect(p.getByText(/retry automatically/)).toBeVisible();
   await expect(p.locator("body")).not.toContainText("API unavailable");
   await p.unroute(tripsUrl);
-  await click("Try again");
+  await click("Retry now");
   await see("No trips yet");
+  let failuresLeft = 2;
+  await p.route(tripsUrl, route => failuresLeft-- > 0
+    ? route.fulfill({ status: 503, json: { error: "Unavailable" } })
+    : route.continue());
+  await p.goto(harness.url("Arjun"));
+  await see("Connection interrupted");
+  await expect(p.getByText("No trips yet")).toBeVisible({ timeout: 15000 });
+  await p.unroute(tripsUrl);
   await click("Account and travelers");
   await expect(p.locator(".profileDetails")).toContainText("Arjun Mehta");
   await expect(p.locator(".profileDetails")).toContainText("arjun@example.com");
@@ -892,6 +915,21 @@ try {
   await see("Dinner");
   expect(writes).toBe(2);
   console.log("PASS AI activity and expense review before saving");
+  await p.route("**/api/ai/usage", route => route.fulfill({ json: { remaining: 0, limit: 20 } }));
+  let blockedRequests = 0;
+  await p.route("**/api/ai/chat", route => {
+    blockedRequests++;
+    return route.fulfill({ status: 429, json: { error: "Please wait a minute before sending more messages." } });
+  });
+  await click("Plan with AI");
+  await expect(modal.getByText(/0 of 20 AI requests left/)).toBeVisible();
+  await click("New chat", modal);
+  await ask("Recommend restaurants near me");
+  await expect(modal.getByRole("alert")).toHaveText("Daily limit reached.");
+  await ask("Show my trip summary");
+  await expect(modal.getByText(/Activities:/)).toBeVisible();
+  expect(blockedRequests).toBe(0);
+  console.log("PASS daily quota blocks generation but keeps local lookups available");
 } catch (e) {
   console.log(e.message.slice(0, 700));
   console.log((await p.locator("body").innerText()).slice(-700));
