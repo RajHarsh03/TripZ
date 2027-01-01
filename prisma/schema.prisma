@@ -9,6 +9,7 @@ datasource db {
 }
 
 model User {
+  chats       AssistantChat[]
   id          String       @id @default(uuid()) @db.Uuid
   created     DateTime     @default(now()) @db.Timestamptz(3)
   clerkId     String       @unique
@@ -21,6 +22,7 @@ model User {
 }
 
 model Trip {
+  chats        AssistantChat[]
   autoManagePayments Boolean @default(false)
   groupedExpenseIds String[] @default([]) @db.Uuid
   groupedPaymentIds String[] @default([]) @db.Uuid
@@ -50,6 +52,21 @@ model Trip {
   audits       Audit[]       @relation("AudittripId")
 
   @@map("trips")
+}
+
+model AssistantChat {
+  id       String @id @db.Uuid
+  userId   String @db.Uuid
+  tripId   String? @db.Uuid
+  user     User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  trip     Trip? @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  title    String
+  content  Json
+  revision Int @default(1)
+  updated  DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([userId, tripId, updated])
+  @@map("assistant_chats")
 }
 
 model Membership {
