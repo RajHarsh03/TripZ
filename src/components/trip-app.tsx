@@ -10,12 +10,14 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import { useEffect, useState, useRef } from "react";
+import { useCallback, useEffect, useState, useRef } from "react";
 import {
   Mail,
   Clock3,
   Check,
   Bell,
+  UserRound,
+  Sparkles,
   CircleCheck,
   CircleAlert,
   LogOut,
@@ -30,6 +32,8 @@ import {
   List,
   Ellipsis,
   RefreshCw,
+  CloudOff,
+  LockKeyhole,
   X,
 } from "lucide-react";
 import { Context, useApp, type Modal, type State } from "@/client/context";
@@ -302,7 +306,25 @@ function TripApp(session: Session) {
   const retry = useRef(new Map<string, string>());
   const refetch = () => qc.invalidateQueries();
   const failures = [account, trips, current].filter((q) => q.error);
-  const error = failures.find((q) => !q.data || !temporary(q.error))?.error;
+  const blocked = failures.find((q) => !temporary(q.error)) ?? failures.find(q => !q.data);
+  const error = blocked?.error;
+  const [connecting, setConnecting] = useState(false);
+  const canRetry = temporary(error) && (blocked?.errorUpdateCount ?? 0) < 4;
+  const reconnect = useCallback(async () => {
+    setConnecting(true);
+    try {
+      await qc.refetchQueries({ type: "active", predicate: q =>
+        q.state.status === "error" && ["me", "trips", "trip", "invites", "notifications"].includes(String(q.queryKey[0])),
+      });
+    } finally {
+      setConnecting(false);
+    }
+  }, [qc]);
+  useEffect(() => {
+    if (!canRetry || connecting) return;
+    const timer = window.setTimeout(reconnect, 5000 * (blocked?.errorUpdateCount ?? 1));
+    return () => window.clearTimeout(timer);
+  }, [canRetry, connecting, blocked?.errorUpdateCount, reconnect]);
   const data = { trips: trips.data || [] };
   const close = () => {
     m({ kind: "" });
@@ -339,53 +361,38 @@ function TripApp(session: Session) {
     },
     [],
   );
-  if (error) {
+  if (error || connecting) {
     const status = error instanceof UserError ? error.status : undefined;
     const back =
       tripId && current.error === error && (status === 403 || status === 404);
-    return (
-      <main className="shell recovery">
-        <Brand />
-        <h2 role="alert">
-          {temporary(error)
-            ? current.error === error
-              ? "Couldn’t load this trip."
-              : "Couldn’t load your trips."
-            : userMessage(error)}
-        </h2>
-        {status === 401 ? (
-          <Button onClick={() => void session.signOut()}>Sign out</Button>
-        ) : back ? (
-          <Button onClick={goHome}>My trips</Button>
-        ) : (
-          <Button onClick={() => void refetch()}>Try again</Button>
-        )}
-      </main>
-    );
-  }
-  if (!account.data || !trips.data || (tripId && !current.data)) {
-    if (tripId) return <Loading />;
+    const offline = temporary(error) || connecting;
     return (
       <div className="workspacePage">
-        <header className="pendingNav" inert aria-hidden="true">
-          <div className="shell">
-            <button type="button" tabIndex={-1}><Brand /></button>
-            <DashboardNav />
-            <div className="row">
-              <button type="button" tabIndex={-1} className="notificationBell" />
-              <button type="button" tabIndex={-1} className="trigger"><span className="avatar" /></button>
+        <header><div className="shell"><Brand /></div></header>
+        <main className="recovery">
+          <section aria-live="polite">
+            <div className="recoveryIcon" aria-hidden="true">
+              {offline ? <CloudOff /> : <LockKeyhole />}
             </div>
-          </div>
-        </header>
-        <main className="shell" aria-busy="true">
-          <div className="between mainTitle"><h1>My trips</h1></div>
-          <div className="tripPlaceholder" role="status">
-            <span className="sr-only">Loading your trips…</span>
-          </div>
+            <h1>{offline ? "Connection interrupted" : userMessage(error)}</h1>
+            {offline && <p>{connecting ? "Reconnecting to TripZ…" : canRetry
+              ? "We can’t reach TripZ right now. We’ll retry automatically."
+              : "We still can’t reach TripZ. Check your connection or try again later."}</p>}
+            {status === 401 ? (
+              <Button onClick={() => void session.signOut()}>Sign out</Button>
+            ) : back ? (
+              <Button onClick={goHome}>My trips</Button>
+            ) : (
+              <Button disabled={connecting} onClick={() => void reconnect()}>
+                <RefreshCw size={17} />{connecting ? "Connecting…" : "Retry now"}
+              </Button>
+            )}
+          </section>
         </main>
       </div>
     );
   }
+  if (tripId && (!account.data || !trips.data || !current.data)) return <Loading />;
   const t = current.data!;
   const member = t?.members.find((a) => a.id === t.myMemberId);
   const user = member || account.data;
@@ -589,7 +596,7 @@ function TripApp(session: Session) {
     : invites;
   return (
     <Context.Provider
-      value={{
+      value={user ? {
         data,
         now,
         user,
@@ -612,7 +619,7 @@ function TripApp(session: Session) {
               "/history?before=" +
               encodeURIComponent(before),
           }),
-      }}
+      } : null}
     >
       <div className="workspacePage">
         {mutation.isPending && mutation.variables?.path === "/trips" &&
@@ -631,6 +638,7 @@ function TripApp(session: Session) {
             )}
             <div className="row">
               <button
+                disabled={!account.data}
                 className="notificationBell"
                 aria-label="Notifications"
                 popoverTarget="notifications"
@@ -690,7 +698,7 @@ function TripApp(session: Session) {
                   </div>
                 ))}
               </div>
-              <Menu label="Account and travelers" trigger={<Avatar p={user} />}>
+              {account.data && user ? <Menu label="Account and travelers" trigger={<Avatar p={user} />}>
                 <div className="profileDetails">
                   <strong>{account.data.name}</strong>
                   <span>{account.data.email}</span>
@@ -699,7 +707,7 @@ function TripApp(session: Session) {
                   <LogOut />
                   Sign out
                 </Option>
-              </Menu>
+              </Menu> : <span className="avatar" aria-label="Account"><UserRound size={18} /></span>}
             </div>
           </div>
         </header>
@@ -720,7 +728,7 @@ function TripApp(session: Session) {
               </Button>
             </div>
           )}
-          {t ? (
+          {t && user ? (
             <>
               <Workspace key={t.id} />
               <Assistant key={`assistant-${user.id}-${t.id}`} chat={api.chat} send={api.send} floating
@@ -728,7 +736,8 @@ function TripApp(session: Session) {
             </>
           ) : (
             <Dashboard
-              key={user.id}
+              ready={!!user}
+              loading={!trips.data || !user}
               send={api.send}
               chat={api.chat}
               prefetch={(id) => void qc.prefetchQuery(tripQuery(id))}
@@ -747,7 +756,7 @@ function TripApp(session: Session) {
           <Brand />
         </Footer>
       </div>
-      {modal.kind === "inbox" ? (
+      {!user ? null : modal.kind === "inbox" ? (
         <Dialog
           title="Invitations"
           close={() => {
@@ -805,6 +814,8 @@ function TripMenu({ trip }: { trip: Trip }) {
 }
 
 function Dashboard({
+  ready,
+  loading,
   send,
   chat,
   refresh,
@@ -814,6 +825,8 @@ function Dashboard({
   go,
   open,
 }: {
+  ready: boolean;
+  loading: boolean;
   refresh: () => Promise<void>;
   chat: ReturnType<typeof transport>["chat"];
   send: ReturnType<typeof transport>["send"];
@@ -862,14 +875,34 @@ function Dashboard({
           >
             <RefreshCw />
           </Button>
-          <Assistant chat={chat} send={send} />
+          {ready ? <Assistant chat={chat} send={send} /> : (
+            <Button disabled variant="light" className="aiLaunch" aria-label="Plan with AI">
+              <Sparkles /><span>Plan with AI</span>
+            </Button>
+          )}
           <Button onClick={() => open("new")}>
             <Plus />
             New trip
           </Button>
         </div>
       </div>
-      {hero && (
+      {loading && <span className="sr-only" role="status">Loading your trips…</span>}
+      {loading && filter === "Upcoming" && !search && !list && (
+        <div className="hero tripPlaceholder pendingTrips" aria-hidden="true">
+          <div className="heroText">
+            <i className="badgeStub" />
+            <i className="titleStub" />
+            <div className="details"><i /><i /></div>
+            <div className="row">
+              <i className="openStub" />
+              <div className="avatars"><i /><i /><i /><i /></div>
+              <i className="roundStub" />
+            </div>
+          </div>
+          <i className="countdown" />
+        </div>
+      )}
+      {hero && !loading && (
         <div
           className="hero"
           style={{ backgroundImage: "url(/" + next.pic + ".jpg)" }}
@@ -940,7 +973,20 @@ function Dashboard({
           </div>
         </div>
       </div>
-      {!cards.length && (
+      {loading && (
+        <div className={list ? "list pendingTrips" : "cards pendingTrips"} aria-hidden="true">
+          {[0, 1, 2].map(index => (
+            <div className="cardStub" key={index}>
+              <i className="photo" />
+              <div className="cardBody">
+                <i /><i /><i />
+                <div className="avatars"><i /><i /><i /></div>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+      {!loading && !cards.length && (
         <Empty>
           {search ? (
             "No trips match your search."
@@ -967,7 +1013,7 @@ function Dashboard({
         </Empty>
       )}
       <div className={list ? "list" : "cards"}>
-        {cards.map((x) => (
+        {!loading && cards.map((x) => (
           <article
             className="tripCard"
             key={x.id}

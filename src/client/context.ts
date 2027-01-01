@@ -25,5 +25,9 @@ export type State = {
   fileUrl: (path: string) => Promise<string>;
   historyPage: (before: string) => Promise<Pick<Trip, "log" | "nextHistory">>;
 };
-export const Context = createContext<State>(null!);
-export const useApp = () => useContext(Context);
+export const Context = createContext<State | null>(null);
+export function useApp() {
+  const state = useContext(Context);
+  if (!state) throw new Error("Trip account is not ready");
+  return state;
+}

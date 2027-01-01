@@ -240,31 +240,13 @@ nav .count {
   height: 30px;
   border: 2px solid white;
 }
-.pendingNav nav button,
-.pendingNav .avatar,
-.pendingNav .notificationBell::before {
-  background: #e6e3dc;
-  color: transparent;
-}
-.pendingNav .notificationBell::before {
-  content: "";
-  width: 34px;
-  height: 34px;
-  border-radius: 50%;
-}
 @media (prefers-reduced-motion: no-preference) {
-  .pendingNav nav, .pendingNav .row, .tripPlaceholder {
+  .pendingTrips i {
     animation: dashboardPulse 1s ease-in-out infinite alternate;
   }
   @keyframes dashboardPulse {
     to { opacity: .55; }
   }
-}
-.tripPlaceholder {
-  height: clamp(220px, 28vw, 310px);
-  border-radius: 20px;
-  background: #eceae4;
-  border: 1px solid var(--line);
 }
 .mainTitle {
   margin: 36px 0 24px;
@@ -815,12 +797,41 @@ footer {
   .toast { display: none; }
 }
 .recovery {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  padding: 36px 20px max(60px, 12dvh);
+}
+.recovery section {
+  width: min(100%, 430px);
+  padding: clamp(26px, 5vw, 44px) clamp(20px, 4vw, 36px);
   display: grid;
   justify-items: center;
-  align-content: center;
-  gap: 20px;
-  min-height: 75dvh;
+  background: white;
+  border: 2px solid var(--ink);
+  border-radius: 22px;
+  box-shadow: 5px 5px var(--ink);
   text-align: center;
+}
+.recoveryIcon {
+  display: grid;
+  place-items: center;
+  width: 62px;
+  height: 62px;
+  margin-bottom: 25px;
+  background: #ffe187;
+  border: 2px solid var(--ink);
+  border-radius: 17px;
+  box-shadow: 3px 3px var(--ink);
+  transform: rotate(-6deg);
+}
+.recoveryIcon svg { width: 29px; height: 29px; }
+.recovery h1 { font-size: clamp(23px, 5vw, 29px); text-wrap: balance; }
+.recovery p { margin-top: 12px; color: var(--muted); line-height: 1.6; text-wrap: balance; }
+.recovery .btn { margin-top: 26px; min-width: 150px; justify-content: center; }
+@media (prefers-reduced-motion: no-preference) {
+  .recovery .btn:disabled svg { animation: reconnectSpin 1s linear infinite; }
+  @keyframes reconnectSpin { to { transform: rotate(360deg); } }
 }
 .empty .btn.primary { color: var(--ink); }
 .empty {
@@ -2078,6 +2089,8 @@ label.picker {
   gap: 10px;
 }
 .aiLaunch svg, .aiTurn strong svg { color: #b44210; }
+.dashboardTools .aiLaunch { color: inherit; }
+.dashboardTools .aiLaunch:disabled { opacity: 1; cursor: wait; }
 .aiFloat.btn {
   position: fixed;
   right: 22px;
@@ -2228,6 +2241,59 @@ label.picker {
   .dashboardTools .btn.primary { padding-inline: 8px; gap: 4px; }
 }
 
+.pendingTrips i {
+  display: block;
+  height: 14px;
+  border: 0;
+  border-radius: 7px;
+  background: #e6e3dc;
+  box-shadow: none;
+}
+.pendingTrips .roundStub { width: 32px; height: 32px; border-radius: 50%; }
+.pendingTrips .openStub {
+  width: 124px;
+  height: 45px;
+  border-radius: 10px;
+}
+.hero.tripPlaceholder {
+  background: #eeece6;
+  border-color: var(--line);
+  box-shadow: none;
+}
+.tripPlaceholder::before { content: none; }
+.tripPlaceholder .heroText { width: 100%; }
+.tripPlaceholder i { background: #d9d6ce; }
+.tripPlaceholder .badgeStub { width: 95px; height: 30px; border-radius: 20px; }
+.tripPlaceholder .titleStub { width: min(330px, 80%); height: 44px; margin: 20px 0; }
+.tripPlaceholder .details i:first-child { width: 82px; }
+.tripPlaceholder .details i:last-child { width: 170px; }
+.tripPlaceholder .countdown { width: 90px; height: 80px; border-radius: 14px; }
+.pendingTrips .avatars { display: flex; }
+.pendingTrips .avatars i {
+  width: 32px;
+  height: 32px;
+  border: 2px solid white;
+  margin-left: -7px;
+  border-radius: 50%;
+}
+.tripPlaceholder .avatars i { border-color: #eeece6; }
+.list .cardStub { display: grid; grid-template-columns: 30% 1fr; margin-bottom: 16px; }
+.list .cardStub .photo { aspect-ratio: auto; height: 100%; }
+.cardStub { background: white; border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }
+.cardStub .photo { height: auto; border-radius: 0; }
+.cardStub .cardBody { display: grid; gap: 13px; }
+.cardStub .cardBody > i:first-child { width: 62%; height: 22px; }
+.cardStub .cardBody > i:nth-child(2) { width: 38%; }
+.cardStub .cardBody > i:nth-child(3) { width: 75%; }
+.cardStub .avatars { padding-top: 12px; border-top: 1px solid var(--line); }
+@media (max-width: 680px) {
+  .pendingTrips .openStub { width: 106px; height: 40px; }
+  .tripPlaceholder .titleStub { height: 32px; margin: 15px 0; }
+  .tripPlaceholder .details { gap: 10px; }
+  .tripPlaceholder .countdown { width: 72px; height: 58px; }
+  .tripPlaceholder .heroText > .row { gap: 10px; }
+  .tripPlaceholder .avatars i { width: 26px; height: 26px; }
+}
 .planPreview {
   display: grid;
   gap: 12px;
