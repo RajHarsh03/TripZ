@@ -9,6 +9,7 @@ datasource db {
 }
 
 model User {
+  aiUsage     AiUsage?
   chats       AssistantChat[]
   id          String       @id @default(uuid()) @db.Uuid
   created     DateTime     @default(now()) @db.Timestamptz(3)
@@ -19,6 +20,15 @@ model User {
   mutations   Mutation[]   @relation("MutationuserId")
 
   @@map("users")
+}
+
+model AiUsage {
+  userId String   @id @db.Uuid
+  user   User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  day    DateTime @db.Date
+  used   Int
+
+  @@map("ai_usage")
 }
 
 model Trip {

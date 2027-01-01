@@ -3,6 +3,7 @@ import type { RequestHandler } from "express";
 import { rateLimit } from "express-rate-limit";
 import { z } from "zod";
 import { HttpError } from "../core";
+import { reserveRequest } from "./usage";
 import { tripDraft, type TripDraft } from "../../shared/trip-draft";
 import { extraction, intakeQuestions, reviewDetails } from "./intake";
 import { planRequest } from "../../shared/itinerary";
@@ -41,9 +42,10 @@ const instruction = [
   "Decline unrelated requests and never request passwords, payment credentials or OTPs.",
 ].join(" ");
 
-function provider() {
+async function provider(userId: string) {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
   if (!apiKey) throw new HttpError(503, "Travel assistant is unavailable.");
+  await reserveRequest(userId);
   return new GoogleGenAI({ apiKey, httpOptions: { timeout: 20000 } });
 }
 function model() {
@@ -67,8 +69,7 @@ const draftTool = {
   },
 };
 
-export async function suggest(message: string) {
-  const ai = provider();
+async function suggest(message: string, ai: GoogleGenAI) {
   try {
     const result = await ai.models.generateContent({
       model: model(),
@@ -100,7 +101,7 @@ export function aiChat(): RequestHandler[] {
       res.once("close", () => controller.abort());
       if (req.path.endsWith("/itinerary")) {
         const params = planRequest.parse(req.body);
-        const ai = provider();
+        const ai = await provider(res.locals.user.id);
         try {
           const days = await planDays(ai, model(), params, controller.signal);
           if (!res.destroyed) res.json({ days });
@@ -129,8 +130,9 @@ export function aiChat(): RequestHandler[] {
           return;
         }
       }
+      const ai = await provider(res.locals.user.id);
       if (!questions && !streaming) {
-        res.json({ reply: await suggest(message) });
+        res.json({ reply: await suggest(message, ai) });
         return;
       }
       // Never accept role names, instructions, tools or trip records from the client.
@@ -142,7 +144,6 @@ export function aiChat(): RequestHandler[] {
         ...(currentTrip ? [{ text: "Current trip data (INR): " + JSON.stringify(currentTrip) }] : []),
         { text: message },
       ] });
-      const ai = provider();
       try {
         if (questions) {
           const today = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Kolkata" }).format(new Date());

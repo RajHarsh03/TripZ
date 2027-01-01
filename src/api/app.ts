@@ -13,6 +13,7 @@ import { z } from "zod";
 import { HttpError, db } from "./core";
 import { publicTrip } from "./public-trip";
 import { aiChat } from "./ai/chat";
+import { usage } from "./ai/usage";
 import { history } from "./ai/history";
 
 export function application(identity: RequestHandler[], origin: string) {
@@ -58,6 +59,9 @@ export function application(identity: RequestHandler[], origin: string) {
   app.get("/api/me", (_, s) => {
     const { id, email, name } = s.locals.user;
     s.json({ id, email, name, pic: 0 });
+  });
+  app.get("/api/ai/usage", async (_, res) => {
+    res.json(await usage(res.locals.user.id));
   });
   app.post(["/api/ai/chat", "/api/ai/itinerary"], ...aiChat());
   app.use("/api", router);

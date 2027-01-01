@@ -1,0 +1,5 @@
+CREATE TABLE "ai_usage" (
+  "userId" UUID PRIMARY KEY REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE CASCADE,
+  "day" DATE NOT NULL,
+  "used" INTEGER NOT NULL CHECK ("used" >= 0)
+);
