@@ -12,6 +12,15 @@ p.on("console", (message) => {
 const click = (name, root = p) =>
   root.getByRole("button", { name, exact: true }).first().click();
 const modal = p.getByRole("dialog");
+async function checkFloatingChat() {
+  await expect(modal).toBeVisible();
+  const { width, height } = p.viewportSize();
+  const box = await modal.boundingBox();
+  expect(box.width).toBeLessThanOrEqual(405);
+  expect(box.height).toBeLessThan(height * 0.85);
+  expect(width - box.x - box.width).toBeLessThan(30);
+  expect(height - box.y - box.height).toBeLessThan(30);
+}
 const checkEdit = async (item) => {
   await click("Edit " + item);
   await expect(
@@ -261,15 +270,6 @@ try {
   await field("List name", "Cabin bag");
   await submit("Rename");
   await see("Cabin bag");
-  await click("Checklist options for Cabin bag");
-  await p.getByRole("menuitem", { name: "Delete checklist" }).click();
-  await click("Cancel", modal);
-  await see("Socks");
-  await click("Checklist options for Cabin bag");
-  await p.getByRole("menuitem", { name: "Delete checklist" }).click();
-  await submit("Delete");
-  await expect(p.getByText("Cabin bag", { exact: true })).toHaveCount(0);
-  await expect(p.getByText("Socks", { exact: true })).toHaveCount(0);
   await click("New list");
   await field("List name", "Travel documents");
   await submit("Create list");
@@ -287,6 +287,15 @@ try {
   console.log("PASS checklist columns pack below shorter cards");
   await sizing.evaluate(style => style.remove());
   await p.setViewportSize({ width: 390, height: 844 });
+  await click("Checklist options for Cabin bag");
+  await p.getByRole("menuitem", { name: "Delete checklist" }).click();
+  await click("Cancel", modal);
+  await see("Socks");
+  await click("Checklist options for Cabin bag");
+  await p.getByRole("menuitem", { name: "Delete checklist" }).click();
+  await submit("Delete");
+  await expect(p.getByText("Cabin bag", { exact: true })).toHaveCount(0);
+  await expect(p.getByText("Socks", { exact: true })).toHaveCount(0);
   await tab("Bookings");
   await click("Add booking");
   await field("Provider", "Tea guesthouse");
@@ -619,6 +628,242 @@ try {
   await see("Tea trails");
   expect(queryWarnings).toEqual([]);
   console.log("PASS mobile workspace flows and persistence");
+  const draft = {
+    title: "Coast", place: "Goa", start: "2031-01-10", end: "2031-01-15",
+    zone: "Asia/Kolkata", budget: "40000",
+  };
+  await p.route("**/api/ai/chat", route => route.fulfill({
+    contentType: "application/x-ndjson",
+    body: JSON.stringify({ done: true, draft: route.request().postDataJSON().message.includes("Coast escape")
+      ? { ...draft, title: "Coast escape" } : draft }) + "\n",
+  }));
+  let creates = 0;
+  p.on("request", req => {
+    if (req.method() === "POST" && new URL(req.url()).pathname === "/api/trips") creates++;
+  });
+  await click("Plan with AI");
+  await checkFloatingChat();
+  await click("Create a new trip");
+  await expect(modal.getByText(/₹40,000/)).toBeVisible();
+  await click("Discard", modal);
+  await see("Draft discarded.");
+  await field("Travel question", "Create Goa trip");
+  await click("Send message");
+  await see("Coast");
+  await field("Travel question", "Rename it Coast escape");
+  await click("Send message");
+  await see("Coast escape");
+  await p.route("**/api/ai/itinerary", route => route.fulfill({
+    json: { days: [{ date: draft.start, stops: [
+      { title: "Beach walk", location: "Baga", start: "08:00", end: "09:00", estimate: 0 },
+      { title: "Lunch", location: "Panaji", start: "12:00", end: "13:00", estimate: 350 },
+    ] }] },
+  }));
+  await click("Generate itinerary");
+  await click("Remove Beach walk");
+  await expect(modal.getByText("Lunch", {exact: true})).toBeVisible();
+  expect(creates).toBe(0);
+  await click("Create trip", modal);
+  await click("Open trip", modal);
+  await see("Coast escape");
+  await p.reload();
+  await see("Coast escape");
+  expect(creates).toBe(1);
+  await tab("Itinerary");
+  await see("Lunch");
+  await expect(p.getByText("Beach walk", {exact:true})).toHaveCount(0);
+  console.log("PASS AI draft review, cancellation, edit and confirmed creation");
+  await p.unroute("**/api/ai/itinerary");
+  let sent;
+  const waitPlan = Promise.withResolvers();
+  await p.route("**/api/ai/itinerary", async route => {
+    sent = route.request().postDataJSON();
+    await waitPlan.promise;
+    return route.fulfill({ json: { days: [{ date: draft.start, stops: [
+      { title: "Conflicting stop", location: "Goa", start: "12:30", end: "13:30", estimate: 0 },
+      { title: "Sunset walk", location: "Baga", start: "17:00", end: "18:00", estimate: 0 },
+    ] }] } });
+  });
+  await click("Plan with AI");
+  await checkFloatingChat();
+  await click("Plan a day-by-day itinerary");
+  await expect(modal.getByText(/What would you like to do in Goa/)).toBeVisible();
+  expect(sent).toBeUndefined();
+  await expect(modal.getByRole("button", {name:/^(Skip|Cancel)$/})).toHaveCount(0);
+  await expect(modal.getByRole("button", {name:"Send message"})).toBeDisabled();
+  await click("New chat", modal);
+  await click("Recent chats", modal);
+  await click("Rename Plan a day-by-day itinerary", modal);
+  await field("Chat title", "Goa ideas");
+  await click("Save", modal);
+  await click("Goa ideas", modal);
+  await expect(modal.getByText(/What would you like to do in Goa/)).toBeVisible();
+  await click("New chat", modal);
+  await field("Travel question", "is trip me itinerary add kro");
+  await click("Send message");
+  await expect(modal.getByText(/What would you like to do in Goa/)).toBeVisible();
+  expect(sent).toBeUndefined();
+  await p.unroute("**/api/ai/chat");
+  let topic;
+  await p.route("**/api/ai/chat", route => {
+    topic = route.request().postDataJSON();
+    return route.fulfill({ contentType: "application/x-ndjson",
+      body: '{"text":"A relaxed pace leaves time for breaks."}\n{"done":true}\n' });
+  });
+  await click("Relaxed pace", modal);
+  await see("A relaxed pace leaves time for breaks.");
+  expect(topic.message).toContain("Relaxed pace");
+  expect(topic.currentTrip.place).toBe("Goa");
+  expect(topic.history).toEqual([]);
+  expect(sent).toBeUndefined();
+  await click("Plan my itinerary", modal);
+  await click("Send message");
+  await expect(modal.getByText("Ask about a topic instead")).toBeVisible();
+  await field("Travel question", "Beaches and cafés");
+  await click("Send message");
+  await expect(modal.getByText(/Building your itinerary/)).toBeVisible();
+  await expect(modal.getByLabel("Travel question")).toBeVisible();
+  waitPlan.resolve();
+  await see("Sunset walk");
+  await expect(modal).toHaveCount(1);
+  expect(sent.preferences).toContain("Beaches and cafés");
+  expect(sent.trip.place).toBe("Goa");
+  expect(sent.trip.budget).toBe("40000.00");
+  expect(sent.occupied).toEqual([{date: draft.start, start: "12:00", end: "13:00"}]);
+  await expect(modal.getByText("Conflicting stop")).toHaveCount(0);
+  await click("Recent chats", modal);
+  await expect(modal.getByText("Goa ideas", { exact: true })).toBeVisible();
+  await p.reload();
+  let historyReads = 0;
+  p.on("request", req => {
+    if (req.method() === "GET" && new URL(req.url()).pathname.startsWith("/api/ai/history")) historyReads++;
+  });
+  await click("Plan with AI");
+  await expect(modal.getByRole("button", {name:"Plan a day-by-day itinerary"})).toBeVisible();
+  expect(historyReads).toBe(0);
+  await click("Recent chats", modal);
+  await click("is trip me itinerary add kro", modal);
+  await see("Sunset walk");
+  await click("Lower costs", modal);
+  await expect(modal.getByRole("alert")).toContainText("Add activities or discard the plan");
+  await expect(modal.getByLabel("Travel question")).toHaveValue("");
+  await field("Travel question", "More beaches");
+  await click("Send message");
+  await expect(modal.getByLabel("Travel question")).toHaveValue("More beaches");
+  await expect(modal.getByText("Sunset walk")).toBeVisible();
+  await click("Discard plan", modal);
+  await click("Close assistant");
+  await click("Plan with AI");
+  await expect(modal.getByRole("button", {name:"Plan a day-by-day itinerary"})).toBeVisible();
+  await click("Recent chats", modal);
+  await click("is trip me itinerary add kro", modal);
+  await expect(modal.getByText(/Plan discarded/)).toBeInViewport();
+  await expect(modal.getByText("Beaches and cafés")).toBeVisible();
+  await click("Plan my itinerary", modal);
+  await click("Send message");
+  await field("Travel question", "Beaches and cafés");
+  await click("Send message");
+  await see("Sunset walk");
+  await click("Add activities", modal);
+  await expect(modal.getByText(/Activities added to your itinerary/)).toBeVisible();
+  await click("Close assistant");
+  await p.reload();
+  await see("Lunch");
+  await see("Sunset walk");
+  expect(creates).toBe(1);
+  console.log("PASS AI appends to current trip without recreating it");
+  await p.unroute("**/api/ai/chat");
+  const activity = { kind: "activity", title: "Baga walk", location: "Baga", date: draft.start,
+    start: "07:00", end: "08:00", notes: "", cost: "100" };
+  const expense = { kind: "expense", title: "Dinner", amount: "1500.50", date: draft.start,
+    category: "Food", payer: "SELF", participants: ["SELF"] };
+  let writes = 0;
+  p.on("request", req => {
+    if (req.method() === "POST" && /\/(activities|expenses)$/.test(new URL(req.url()).pathname)) writes++;
+  });
+  const actions = {
+    "Morning walk": { ...activity, title: "Morning walk" },
+    Dinner: expense,
+    "Amount 1800": { ...expense, amount: "1800" },
+    Packing: { kind: "checklist", title: "Packing list", items: ["Passport", "Charger"] },
+    Stay: { kind: "booking", title: "Beach house", ref: "ABC123", type: "Hotel", status: "Confirmed",
+      start: draft.start + "T13:00", end: draft.end + "T10:00", notes: "" },
+    Vote: { kind: "poll", question: "Where next?", options: ["Beach", "Fort"] },
+  };
+  await p.route("**/api/ai/chat", route => route.fulfill({
+    contentType: "application/x-ndjson",
+    body: JSON.stringify({ done: true, action: actions[route.request().postDataJSON().message] ?? activity }) + "\n",
+  }));
+  await click("Plan with AI");
+  await field("Travel question", "Add Baga walk to my itinerary day 1 at 7am");
+  await click("Send message");
+  await see("Baga walk");
+  await click("Discard", modal);
+  expect(writes).toBe(0);
+  async function ask(text) {
+    await field("Travel question", text);
+    await click("Send message", modal);
+  }
+  await ask("Add Baga walk");
+  await see("Baga walk");
+  await ask("Morning walk");
+  await expect(modal.getByRole("heading", { name: "Morning walk" })).toBeVisible();
+  await click("Add activity", modal);
+  await see("Activity added.");
+  await ask("Dinner");
+  await expect(modal.getByText(/₹1,500\.50 · Paid by/)).toBeVisible();
+  await ask("Amount 1800");
+  await expect(modal.getByText(/₹1,800 · Paid by/)).toBeVisible();
+  expect(writes).toBe(1);
+  await click("Add expense", modal);
+  await see("Expense added.");
+  await ask("Packing");
+  await expect(modal.getByRole("combobox")).toHaveCount(0);
+  await click("Assign", modal);
+  await modal.getByRole("combobox", { name: "Assign Passport" }).click();
+  await p.getByRole("option", { name: "Arjun Mehta" }).click();
+  await click("Create checklist", modal);
+  await see("Checklist created.");
+  await ask("Packing");
+  await click("Create unassigned", modal);
+  await expect(modal.getByText("Checklist created.", { exact: true })).toHaveCount(2);
+  for (const [message, button, saved] of [
+    ["Stay", "Add booking", "Booking added."],
+    ["Vote", "Create poll", "Poll created."],
+  ]) {
+    await ask(message);
+    await click(button, modal);
+    await see(saved);
+  }
+  const edits = [];
+  p.on("request", req => {
+    const path = new URL(req.url()).pathname;
+    if (req.method() === "PATCH" && /\/(activities|expenses|reservations|items)\//.test(path))
+      edits.push(path.split("/").at(-2));
+    if (req.method() === "POST" && path.endsWith("/reservations")) edits.push("duplicate");
+  });
+  for (const [message, result] of [
+    ["Hotel booking pending mark karo", "Booking updated."],
+    ["Morning walk Baga activity ka time 5 PM kar do", "Activity updated."],
+    ["Dinner expense 1800 se 2000 kar do", "Expense updated."],
+    ["Passport ko unassigned kar do", "Assignment updated."],
+  ]) {
+    await ask(message);
+    if (message.startsWith("Passport")) {
+      await expect(modal.getByText(/More than one record matches/)).toBeVisible();
+      await modal.getByRole("button", { name: /Packing list.*Passport.*Arjun Mehta/ }).click();
+    }
+    await click("Save changes", modal);
+    await see(result);
+  }
+  expect(edits).toEqual(["reservations", "activities", "expenses", "items"]);
+  await click("Close assistant");
+  await tab("Itinerary");
+  await see("Morning walk");
+  await tab("Expenses");
+  await see("Dinner");
+  expect(writes).toBe(2);
+  console.log("PASS AI activity and expense review before saving");
 } catch (e) {
   console.log(e.message.slice(0, 700));
   console.log((await p.locator("body").innerText()).slice(-700));
