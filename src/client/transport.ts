@@ -127,11 +127,11 @@ export function transport(session: Session) {
             action: actionDraft.optional().parse(part.action),
             read: lookup.optional().parse(part.read),
           };
-          if (typeof part.text !== "string") throw new UserError("Reply interrupted. Please retry.");
+          if (typeof part.text !== "string") throw new UserError("Reply interrupted.");
           onText(part.text);
         }
       }
-      throw new UserError("Reply interrupted. Please retry.");
+      throw new UserError("Reply interrupted.");
     } finally {
       await reader.cancel().catch(() => {});
     }

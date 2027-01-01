@@ -14,10 +14,12 @@ export function userMessage(error: unknown) {
     : "Something went wrong. Please try again.";
 }
 
+export const dailyLimitMessage = "Daily limit reached.";
+export const minuteLimitMessage = "Please try again shortly.";
 const instructions = new Map<string, string>([
-  ["Daily AI limit reached", "Daily AI limit reached. Resets at midnight IST."],
-  ["Please wait a minute before sending more messages.", "Too many requests. Try again in a minute."],
-  ["Travel assistant is busy. Try again later.", "Travel assistant is busy. Try again later."],
+  ["Daily AI limit reached", dailyLimitMessage],
+  ["Please wait a minute before sending more messages.", minuteLimitMessage],
+  ["Travel assistant is busy. Try again later.", minuteLimitMessage],
   ["Already a member", "This person is already on the trip."],
   ["Verify your primary email", "Verify your email before continuing."],
   ["Trip is archived", "Archived trips can’t be changed."],
@@ -47,6 +49,11 @@ const instructions = new Map<string, string>([
 ]);
 
 export function requestError(status: number, detail: unknown, path: string) {
+  if (path === "/ai/chat" || path === "/ai/itinerary") {
+    if (status === 429 && detail !== "Daily AI limit reached") return new UserError(minuteLimitMessage, status);
+    if (status === 503) return new UserError("AI is currently unavailable.", status);
+    if (status >= 500 && path === "/ai/chat") return new UserError("Something went wrong.", status);
+  }
   const message =
     typeof detail === "string" && status < 500
       ? instructions.get(detail)

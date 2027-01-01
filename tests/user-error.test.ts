@@ -1,6 +1,14 @@
 import { expect, it } from "vitest";
 import { requestError, userMessage, temporary } from "../src/shared/user-error";
 
+it("keeps AI limits distinct and leaves general errors unchanged", () => {
+  expect(requestError(429, "Daily AI limit reached", "/ai/chat").message).toBe("Daily limit reached.");
+  expect(requestError(429, null, "/ai/itinerary").message).toBe("Please try again shortly.");
+  expect(requestError(503, null, "/ai/chat").message).toBe("AI is currently unavailable.");
+  expect(requestError(403, null, "/ai/chat").message).toBe("You don’t have access to this.");
+  expect(requestError(503, null, "/trips").message).toBe("Something went wrong. Please try again.");
+});
+
 it("keeps technical details out of user messages", () => {
   const secret = "Internal server error: database connection failed";
   for (const status of [400, 401, 403, 404, 409, 429, 500, 502, 503]) {

@@ -14,6 +14,7 @@ type Snapshot = {
 };
 type Summary = { id: string; title: string; updated: string; revision: number };
 type Stored = Summary & { content: Snapshot };
+const saveError = "Couldn’t save chat.";
 
 export function useChatHistory(send: Send, userId: string, tripId: string | undefined, content: Snapshot,
   restore: (value?: Snapshot) => void) {
@@ -83,7 +84,7 @@ export function useChatHistory(send: Send, userId: string, tripId: string | unde
         target.revision = result.revision;
         if (target === current.current) setError("");
       } catch {
-        if (target === current.current) setError("Chat not saved. Retry or reopen the saved conversation.");
+        if (target === current.current) setError(saveError);
       }
     });
   }, [turns, planning, proposal, version, notice, send, scope, retry, remember]);
@@ -95,7 +96,7 @@ export function useChatHistory(send: Send, userId: string, tripId: string | unde
       await queue.current;
       await action();
     } catch {
-      setError("Couldn’t access chat history. Please try again.");
+      setError("Couldn’t load chats.");
     } finally {
       setLoading(false);
     }
@@ -144,7 +145,7 @@ export function useChatHistory(send: Send, userId: string, tripId: string | unde
 
   return { rows, loading, error, more, list, load, change, resume, back,
     fresh: () => select(), retry: () => {
-      if (error.startsWith("Chat not saved")) {
+      if (error === saveError) {
         previous.current = "";
         setRetry(n => n + 1);
       } else void list();
