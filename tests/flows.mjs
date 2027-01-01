@@ -270,6 +270,23 @@ try {
   await submit("Delete");
   await expect(p.getByText("Cabin bag", { exact: true })).toHaveCount(0);
   await expect(p.getByText("Socks", { exact: true })).toHaveCount(0);
+  await click("New list");
+  await field("List name", "Travel documents");
+  await submit("Create list");
+  const cards = p.locator(".checklistGrid > .tasks");
+  await expect(cards).toHaveCount(3);
+  await expect.poll(async () => new Set((await cards.evaluateAll(nodes =>
+    nodes.map(n => n.getBoundingClientRect().left)))).size).toBe(1);
+  await p.setViewportSize({ width: 1360, height: 844 });
+  const sizing = await p.addStyleTag({ content: ".checklistGrid { max-width: 880px } .tasks:nth-child(2) { min-height: 650px }" });
+  await expect.poll(async () => cards.evaluateAll(nodes => {
+    const [a, b, c] = nodes.map(n => n.getBoundingClientRect());
+    return a.left === c.left && a.top === b.top && b.left > a.left &&
+      c.top - a.bottom >= 21 && c.top - a.bottom < 25;
+  })).toBe(true);
+  console.log("PASS checklist columns pack below shorter cards");
+  await sizing.evaluate(style => style.remove());
+  await p.setViewportSize({ width: 390, height: 844 });
   await tab("Bookings");
   await click("Add booking");
   await field("Provider", "Tea guesthouse");

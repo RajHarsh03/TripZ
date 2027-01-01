@@ -1,5 +1,5 @@
 import FilePreview from "./file-preview";
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import {
   Plane,
   CalendarDays,
@@ -574,6 +574,32 @@ function Polls() {
 }
 function Lists() {
   const { t, open, edit, owner, user, change } = useApp();
+  const grid = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const container = grid.current!;
+    const cards = Array.from(container.children) as HTMLElement[];
+    if (cards.length < 2 || typeof ResizeObserver === "undefined") return;
+    // Span enough grid rows for each card so the next list fits below the shortest one.
+    const gap = parseFloat(getComputedStyle(container).columnGap);
+    const fit = (card: HTMLElement, height: number) => {
+      card.style.gridRowEnd = `span ${Math.ceil((height + gap) / 2)}`;
+    };
+    const observer = new ResizeObserver(entries => {
+      for (const entry of entries) fit(entry.target as HTMLElement, entry.borderBoxSize[0].blockSize);
+    });
+    for (const card of cards) {
+      fit(card, card.getBoundingClientRect().height);
+      observer.observe(card, { box: "border-box" });
+    }
+    container.style.gridAutoRows = "2px";
+    container.style.rowGap = "0";
+    return () => {
+      observer.disconnect();
+      container.style.gridAutoRows = "";
+      container.style.rowGap = "";
+      for (const card of cards) card.style.gridRowEnd = "";
+    };
+  }, [t.lists]);
   return (
     <>
       <Heading title="Checklists">
@@ -587,7 +613,7 @@ function Lists() {
       {!t.lists.length && (
         <Empty>Start a packing list or assign the first trip task.</Empty>
       )}
-      <div className="checklistGrid">
+      <div className="checklistGrid" ref={grid}>
         {t.lists.map((l) => {
           const done = l.items.filter((x) => x.done).length;
           const percent = l.items.length
@@ -632,7 +658,7 @@ function Lists() {
                 {!edit && !l.items.length && <p>No items yet.</p>}
                 {l.items.map((x) => {
                   const p = t.members.find((m) => m.id === x.who);
-                  const canCheck = !t.archived && (x.who ? x.who === user.id : edit);
+                  const canCheck = !t.archived && (!x.who || x.who === user.id);
                   return (
                     <div className="between taskRow deleteRow" key={x.id}>
                       <label className="row">
@@ -680,6 +706,19 @@ function Lists() {
                     <Plus />
                     Add item
                   </Button>
+                )}
+                {owner && l.progress && (
+                  <details className="memberProgress">
+                    <summary>Member progress</summary>
+                    <small>Unassigned items only</small>
+                    {l.progress.map(({ memberId, done, total }) => (
+                      <div className="between" key={memberId}>
+                        <span>{t.members.find(m => m.id === memberId)?.name}</span>
+                        <small>{done}/{total}</small>
+                        <strong>{Math.round(100 * done / total)}%</strong>
+                      </div>
+                    ))}
+                  </details>
                 )}
               </div>
             </section>
