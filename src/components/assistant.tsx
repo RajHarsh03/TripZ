@@ -58,7 +58,6 @@ export default function Assistant({ chat, send, floating = false, refresh }: {
   const active = useRef<AbortController | null>(null);
   const log = useRef<HTMLDivElement>(null);
   const follow = useRef(true);
-  const input = useRef<HTMLTextAreaElement>(null);
   const scrollPosition = useRef(0);
   const history = useChatHistory(send, app.user.id, trip?.id, { turns, planning, proposal, version, notice }, value => {
     follow.current = true;
@@ -424,8 +423,7 @@ export default function Assistant({ chat, send, floating = false, refresh }: {
                     void ask(`Tell me about “${label}” for this trip with a few examples.`, true);
                     return;
                   }
-                  setDraft(value => [value.trim(), label].filter(Boolean).join(", ").slice(0, 2000));
-                  input.current?.focus();
+                  void ask(label);
                 }}>{label}<ArrowUpRight size={15} aria-hidden /></button>)}
               </div>
             )}
@@ -446,7 +444,7 @@ export default function Assistant({ chat, send, floating = false, refresh }: {
                 onClick={() => void save()}>Add activities</Button>
             </div>}
             <form onSubmit={(e) => { e.preventDefault(); void ask(draft); }}>
-              <textarea ref={input} rows={2} maxLength={planning ? 300 : 2000} aria-label="Travel question"
+              <textarea rows={2} maxLength={planning ? 300 : 2000} aria-label="Travel question"
                 placeholder={reviewing ? "Tell me what to change…" : planning ? (proposal ? "Review your plan first…" : "Museums, cafés, relaxed pace…") : trip ? "Ask about this trip…" : "Ask about your next trip…"} value={draft} readOnly={!!pending || !!busy}
                 onChange={(e) => setDraft(e.target.value)}
                 onKeyDown={(e) => {
