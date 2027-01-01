@@ -1,9 +1,13 @@
 import { requestError, UserError } from "../shared/user-error";
+import { lookup, type Lookup } from "../shared/trip-answers";
+import { actionDraft, type ActionDraft } from "../shared/action-draft";
+import { cancelDraft, tripDraft, wantsTrip, type TripDraft } from "../shared/trip-draft";
 
 export type Session = {
   getToken: () => Promise<string | null>;
   signOut: () => Promise<unknown>;
 };
+export type Turn = { question: string; answer: string; read?: Lookup; draft?: TripDraft; action?: ActionDraft; cover?: number; assigned?: Record<string, string> };
 export type Command = {
   path: string;
   method?: string;
@@ -12,24 +16,26 @@ export type Command = {
   token?: string;
 };
 export function transport(session: Session) {
-  async function send<T>({
+  async function request({
     path,
     method = "GET",
     body,
     version,
     token,
-  }: Command): Promise<T> {
+  }: Command, signal?: AbortSignal) {
     const auth = await session.getToken().catch(() => {
       throw requestError(0, null, path);
     });
     if (!auth) throw requestError(401, null, path);
-    const response = await fetch("/api" + path, {
+    return fetch("/api" + path, {
+      signal,
       method,
       cache: "no-store",
       credentials: "omit",
       redirect: "error",
       headers: {
         Authorization: "Bearer " + auth,
+        ...(signal ? { Accept: "application/x-ndjson" } : {}),
         ...(body ? { "Content-Type": "application/json" } : {}),
         ...(version ? { "If-Match": String(version) } : {}),
         ...(token ? { "Idempotency-Key": token } : {}),
@@ -38,6 +44,10 @@ export function transport(session: Session) {
     }).catch(() => {
       throw new UserError("Check your connection and try again.", 0);
     });
+  }
+  async function send<T>(command: Command): Promise<T> {
+    const { path } = command;
+    const response = await request(command);
     const data = await response.json().catch(() => null);
     if (!response.ok || !data || typeof data !== "object" || data.error)
       throw requestError(response.status, data?.error, path);
@@ -83,5 +93,45 @@ export function transport(session: Session) {
       version: init.version,
     });
   }
-  return { send, list, upload };
+  async function chat(message: string, history: Turn[], signal: AbortSignal,
+    onText: (text: string) => void, currentTrip?: TripDraft) {
+    const path = "/ai/chat";
+    // Keep the initial request during longer intake without replaying old AI advice.
+    const since = history.findLastIndex(t => t.draft || cancelDraft(t.question));
+    const intake = history.slice(since + 1).map(t => t.question);
+    const first = intake.findIndex(wantsTrip);
+    const earlier = first >= 0 ? intake.slice(first, -3) : [];
+    const response = await request({ path, method: "POST", body: {
+      ...(earlier.length && !cancelDraft(message) ? { earlier: [earlier[0], ...earlier.slice(1).slice(-4)] } : {}),
+      message, currentTrip, history: history.slice(-3).map(({ question, answer, draft, action, read }) =>
+        ({ question, answer: read ? "Displayed trip information: " + read.topic : draft ? "Proposed trip: " + JSON.stringify(draft) :
+          action ? ("Proposed for review: " + JSON.stringify(action)).slice(0, 3000) : answer.slice(0, 3000) })),
+    } }, signal);
+    if (response.status === 429) throw new UserError("Too many messages. Try again in a minute.");
+    if (!response.ok || !response.body) throw requestError(response.status, null, path);
+    const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+    let buffer = "";
+    try {
+      for (;;) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        const lines = (buffer + value).split("\n");
+        buffer = lines.pop()!;
+        for (const line of lines) {
+          const part = JSON.parse(line);
+          if (part.done === true) return {
+            draft: tripDraft.optional().parse(part.draft),
+            action: actionDraft.optional().parse(part.action),
+            read: lookup.optional().parse(part.read),
+          };
+          if (typeof part.text !== "string") throw new UserError("Reply interrupted. Please retry.");
+          onText(part.text);
+        }
+      }
+      throw new UserError("Reply interrupted. Please retry.");
+    } finally {
+      await reader.cancel().catch(() => {});
+    }
+  }
+  return { send, list, upload, chat };
 }

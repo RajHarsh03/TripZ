@@ -20,6 +20,7 @@ export type State = {
     body?: unknown,
     method?: string,
     file?: File,
+    onChatSaved?: (id: string) => void,
   ) => Promise<void>;
   fileUrl: (path: string) => Promise<string>;
   historyPage: (before: string) => Promise<Pick<Trip, "log" | "nextHistory">>;
